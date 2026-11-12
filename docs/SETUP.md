@@ -1,0 +1,34 @@
+# One-time setup
+
+## 1. Update the dashboard web app to v1.6
+
+1. Open the Apps Script project of the dashboard.
+2. Replace the contents of `Code.gs` with `apps_script/Code.gs` from this repository. `Dashboard.html`, `Admin.html` and `appsscript.json` are unchanged.
+3. **Deploy > Manage deployments > (pencil) > Version: New version > Deploy.** Keep *Execute as: Me* and *Who has access: Anyone*. The `/exec` link stays the same.
+
+## 2. Create and fill the settings tabs
+
+1. Open the dashboard's data file and reload it. Menu **Revenue Dashboard > Create settings tabs (for the browser upload page)**.
+   The page also creates them by itself the first time it reads the settings.
+2. `Config_Settings` already holds the same values as the desktop `settings.ini` (2% limit between the two reports, set to WARN). Change a value in the *Value* heading only.
+3. `Config_Master`: paste the rows of the desktop `config\master_hierarchy.csv` (DISCOM, Circle, Division, Sub Division, Section) under the headings.
+   After each good upload, offices not yet in the list are added on their own and marked `upload dd-mm-yyyy` in the *Added* heading.
+4. `Config_Targets`: monthly Division targets, if any (DISCOM, Circle, Division, Month as `2026-10`, Target in Rs Lakh). Like the desktop app, an update replaces the dashboard targets of that month with what is here, so fill this before updating.
+5. `Config_Aliases`: the rows of `name_aliases.csv`, if any.
+
+These tabs are read live; there is nothing to redeploy after editing them.
+
+## 3. Switch on GitHub Pages
+
+Repository **Settings > Pages > Build and deployment > Source: Deploy from a branch > Branch: `main`, folder `/ (root)` > Save.**
+After a minute the page is at `https://mdsbpdcl-hub.github.io/revenuestatusdashboard/`.
+
+## 4. Check
+
+Open the page. The line under the buttons should say **Settings ready** with the number of offices. Then make a report without update, and one with update.
+
+## Notes
+
+- Browsers: current Chrome, Edge, Firefox or Safari (they read `.xlsx` files without any add-on). Old `.xls` files are refused, as in the desktop app: save them as `.xlsx`.
+- If the settings cannot be read (no internet, web app not yet on v1.6), the Excel report can still be made with the built-in settings, but the update button stays off.
+- The password and the dashboard access codes are still set from the data file's menu (**Revenue Dashboard > Set upload password**).

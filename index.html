@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revenue Collection Upload</title>
+<meta name="description" content="Check the revenue reports of SBPDCL and NBPDCL, make the Excel report and update the dashboard.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='7' fill='%23f0752f'/%3E%3Cpath d='M13 3 6 13.5h5L10 21l7-10.5h-5z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <div class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></svg></div>
+  <div class="ttl"><h1>Revenue Collection Upload</h1><div class="sub" id="sub">SBPDCL and NBPDCL &middot; reports to dashboard</div></div>
+  <div class="dots" id="dots" role="group" aria-label="Colour theme"></div>
+  <a class="btn main" id="openDash" href="#" target="_blank" rel="noopener" title="Open the dashboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span class="w">Dashboard</span></a>
+</div></header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <h2><span class="step">1</span>Add the report files</h2>
+      <p class="hint">Add all four together: the Billing &amp; Collection Monitoring report and the Source-wise Collection report of each DISCOM (.xlsx or .csv). The page works out which file is which.</p>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Add report files">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <b>Drop the files here, or click to choose</b>
+        <span>Up to 8 files &middot; nothing leaves this computer until you update the dashboard</span>
+      </div>
+      <input type="file" id="pick" multiple accept=".xlsx,.csv,.xls" class="hidden">
+      <ul class="files" id="files"></ul>
+      <div class="listbar hidden" id="listbar"><span id="listinfo"></span><button class="linkbtn" id="clear" type="button">Remove all</button></div>
+      <div class="problems hidden" id="problems"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">2</span>Report date and action</h2>
+      <p class="hint">The date the figures run up to. The dashboard keeps one set of figures per date; sending the same date again replaces it.</p>
+      <div class="row">
+        <div class="field"><label for="date">Report as on</label><input type="date" id="date"></div>
+      </div>
+      <div class="actions">
+        <button class="btn main" id="goUp" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          Create Report with Dashboard Update</button>
+        <button class="btn soft" id="goRep" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+          Create Report without Dashboard Update</button>
+      </div>
+      <div class="cfg" id="cfg"><span class="chip n"><i></i>Reading the settings</span></div>
+      <div class="privacy"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span>The files are read inside this browser. Only the checked figures are sent, and only after you enter the upload password. The password is never kept.</span></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2><span class="step">3</span>Result</h2>
+      <div id="result"><p class="empty">The result shows here after the report is made.</p></div>
+    </section>
+    <section class="card">
+      <h2>Progress</h2>
+      <ul class="log" id="log"><li class="empty">Nothing yet.</li></ul>
+    </section>
+  </div>
+</main>
+
+<div class="scrim" id="pwBox" role="dialog" aria-modal="true" aria-labelledby="pwT">
+  <form class="dlg" id="pwForm" autocomplete="off">
+    <h3 id="pwT">Upload password</h3>
+    <p id="pwP">Needed to update the dashboard.</p>
+    <input type="password" id="pw" autocomplete="off" aria-label="Upload password" required>
+    <div class="err" id="pwErr" role="alert"></div>
+    <div class="bt"><button class="btn soft" type="button" id="pwCancel">Cancel</button><button class="btn main" type="submit" id="pwGo">Update dashboard</button></div>
+  </form>
+</div>
+
+<div class="scrim" id="codeBox" role="dialog" aria-modal="true" aria-labelledby="cT">
+  <form class="dlg" id="codeForm" autocomplete="off">
+    <h3 id="cT">Access code</h3>
+    <p>The dashboard asks for an access code. Enter the code you use to open it.</p>
+    <input type="password" id="code" autocomplete="off" aria-label="Access code" required>
+    <div class="err" id="codeErr" role="alert"></div>
+    <div class="bt"><button class="btn main" type="submit">Continue</button></div>
+  </form>
+</div>
+
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

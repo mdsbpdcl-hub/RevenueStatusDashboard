@@ -1,0 +1,20 @@
+# Tests
+
+The sample report files are not in this repository (they hold real figures). Put them in a folder and run:
+
+```
+# 1. desktop app (v1.5) vs browser engine: every cell of every sheet of the Excel report, and the upload data
+python3 py_reference.py <desktop app folder> <reports folder> <out_py>
+node node_run.js <desktop app folder>/config <reports folder> <out_js>
+python3 compare.py <out_py>/*.xlsx <out_js>/*.xlsx <out_py>/payload_py.json <out_js>/payload_js.json
+
+# 2. changed layouts and bad files (12 cases), both engines, compared
+python3 make_cases.py <reports folder> <cases folder>
+HERE=$PWD ./run_cases.sh <desktop app folder> <cases folder> <out folder>
+
+# 3. the page in a real browser against a stand-in of the web app running the real Code.gs
+CFG_DIR=<desktop app folder>/config node server.js &
+IN_DIR=<reports folder> node e2e.js
+```
+
+Wording that names a desktop file (`settings.ini`, `collection_targets.csv`, `master_hierarchy.csv`) reads "the settings", "the targets list" or "the master list" on the web; `compare.py` allows for that and for the Notes sheet.

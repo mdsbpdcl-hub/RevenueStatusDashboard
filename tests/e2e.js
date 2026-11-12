@@ -1,0 +1,52 @@
+// Browser test of the whole page against the Apps Script stand-in.
+const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
+const IN = process.env.IN_DIR, SHOTS = process.env.SHOTS || __dirname + '/shots';
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto('http://localhost:8080/');
+  await page.waitForSelector('#cfg .chip.g', { timeout: 15000 });
+  console.log('settings:', (await page.textContent('#cfg')).replace(/\s+/g, ' ').trim());
+  const files = fs.readdirSync(IN).filter(f => /\.(xlsx|csv)$/i.test(f)).map(f => path.join(IN, f));
+  await page.setInputFiles('#pick', files);
+  await page.waitForFunction(() => document.querySelectorAll('#files .file.ok').length === 4, null, { timeout: 30000 });
+  console.log('files:', (await page.$$eval('#files .file', ls => ls.map(l => l.innerText.replace(/\s+/g, ' ')))).join(' || '));
+  await page.screenshot({ path: SHOTS + '/1_files_1440.png', fullPage: true });
+  await page.fill('#date', '2026-10-21');
+  const dl = page.waitForEvent('download');
+  await page.click('#goUp');
+  const d = await dl; const saved = SHOTS + '/' + d.suggestedFilename(); await d.saveAs(saved);
+  console.log('download:', d.suggestedFilename(), fs.statSync(saved).size, 'bytes');
+  await page.waitForSelector('#pwBox.on');
+  await page.fill('#pw', 'wrong-one'); await page.click('#pwGo');
+  await page.waitForFunction(() => /Wrong password/.test(document.getElementById('pwErr').textContent), null, { timeout: 20000 });
+  console.log('wrong password ->', await page.textContent('#pwErr'));
+  await page.screenshot({ path: SHOTS + '/2_password_1440.png' });
+  const popup = ctx.waitForEvent('page');
+  await page.fill('#pw', process.env.TEST_PW || 'testpass1'); await page.click('#pwGo');
+  const pop = await popup;
+  await page.waitForSelector('#result .verdict.g', { timeout: 30000 });
+  await pop.waitForLoadState().catch(() => {});
+  await page.waitForTimeout(800);
+  console.log('result:', (await page.textContent('#result .verdict')).replace(/\s+/g, ' '));
+  console.log('dashboard tab opened at:', pop.url());
+  console.log('password field empty after:', await page.$eval('#pw', e => e.value === ''));
+  await page.screenshot({ path: SHOTS + '/3_done_1440.png', fullPage: true });
+  for (const w of [390, 820, 1440]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.waitForTimeout(250);
+    const sw = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    console.log('width', w, 'scrollWidth', sw[0], sw[0] > sw[1] ? 'SIDEWAYS SCROLL' : 'ok');
+    await page.screenshot({ path: SHOTS + '/4_done_' + w + '.png', fullPage: true });
+  }
+  const txt = (await page.evaluate(() => document.body.innerText)).toLowerCase();
+  console.log('forbidden words on page:', ['google', ' sheet', ' tab ', 'cell', 'column'].filter(w => txt.includes(w)));
+  const st = await (await fetch('http://localhost:8081/state')).json();
+  console.log('server tabs:', st.sheets.map(s => s.join(':')).join(', '));
+  console.log('upload log:', st.log.slice(1).map(r => r.slice(1, 5).join(' / ')).join(' | '));
+  console.log('script properties keys:', st.props.join(', '));
+  console.log('page errors:', errs.length ? errs : 'none');
+  await b.close();
+})().catch(e => { console.error('E2E FAILED', e); process.exit(1); });

@@ -1,0 +1,9 @@
+# report files and test output never go into this public repository
+*.xlsx
+*.xls
+*.csv
+tests/shots/
+tests/*.log
+tests/*.out
+node_modules/
+__pycache__/

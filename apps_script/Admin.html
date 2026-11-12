@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><meta charset="utf-8">
+<style>
+body{font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;color:#1b2733;margin:0;padding:4px 6px}
+h3{font-size:14px;margin:14px 0 6px;color:#1f5c99}
+label{display:block;margin:6px 0 2px;color:#52606f}
+input,select{width:100%;padding:7px;border:1px solid #cfd8e3;border-radius:7px;box-sizing:border-box;font:inherit}
+button{margin-top:10px;background:#1f5c99;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
+.msg{margin-top:8px;font-weight:600}.ok{color:#1e8e3e}.err{color:#c62828}
+.st{background:#f4f7fb;border-radius:8px;padding:8px;line-height:1.6}
+hr{border:0;border-top:1px solid #e3e8ef;margin:14px 0}
+</style></head><body>
+<div class="st" id="st">Reading...</div>
+<h3>Upload password</h3>
+<label>For</label><select id="scope"></select>
+<label>New password</label><input id="p1" type="password" autocomplete="new-password">
+<label>Type it again</label><input id="p2" type="password" autocomplete="new-password">
+<button onclick="savePw()">Save password</button>
+<div class="msg" id="m1"></div>
+<hr>
+<h3>Dashboard access codes (optional)</h3>
+<label>Code gives access to</label><select id="vscope"></select>
+<label>Access code</label><input id="vc" type="password" autocomplete="off">
+<label><input type="checkbox" id="req" style="width:auto"> A code is needed to open the dashboard</label>
+<button onclick="saveCode()">Save</button> <button onclick="clearCodes()" style="background:#8a96a3">Remove all codes</button>
+<div class="msg" id="m2"></div>
+<script>
+function $(i){return document.getElementById(i);}
+function show(id,ok,t){$(id).className='msg '+(ok?'ok':'err');$(id).textContent=t;}
+google.script.run.withSuccessHandler(function(s){
+  var o='<option value="ALL">All DISCOMs (common password)</option>';s.discoms.forEach(function(d){o+='<option value="'+d+'">'+d+' only (blank = use common)</option>';});$('scope').innerHTML=o;
+  var v='<option value="ALL">All DISCOMs</option>';s.discoms.forEach(function(d){v+='<option value="'+d+'">'+d+' only</option>';});$('vscope').innerHTML=v;
+  $('req').checked=s.viewRequired;
+  $('st').innerHTML='Common upload password: <b>'+(s.all?'set':'NOT SET')+'</b><br>'+s.discoms.map(function(d){return d+' own password: <b>'+(s.own[d]?'set':'no (uses common)')+'</b>';}).join('<br>')+'<br>Access codes: <b>'+s.codes+'</b>, needed to view: <b>'+(s.viewRequired?'Yes':'No')+'</b>';
+}).adminStatus();
+function savePw(){var a=$('p1').value,b=$('p2').value;if(a!==b){show('m1',false,'The two entries do not match.');return;}
+  google.script.run.withSuccessHandler(function(t){$('p1').value=$('p2').value='';show('m1',true,t);}).withFailureHandler(function(e){show('m1',false,e.message);}).adminSetPassword($('scope').value,a);}
+function saveCode(){google.script.run.withSuccessHandler(function(t){$('vc').value='';show('m2',true,t);}).withFailureHandler(function(e){show('m2',false,e.message);}).adminSetViewCode($('vscope').value,$('vc').value,$('req').checked);}
+function clearCodes(){google.script.run.withSuccessHandler(function(t){show('m2',true,t);}).withFailureHandler(function(e){show('m2',false,e.message);}).adminSetViewCode('CLEAR','',false);}
+</script></body></html>
