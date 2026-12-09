@@ -279,11 +279,22 @@
       var body = await E.packUpload(res.payload, pw);
       pw = null; $('pw').value = '';
       log('Sending the checked figures to the dashboard ...');
-      var r = await fetch(app.cfg.webAppUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow' });
-      var text = await r.text();
+      // A dropped connection is retried once: sending the same date again only replaces it, never adds.
+      var text = null, lastErr = null;
+      for (var attempt = 1; attempt <= 2 && text === null; attempt++) {
+        try {
+          var r = await fetch(app.cfg.webAppUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow' });
+          text = await r.text();
+        } catch (e) {
+          lastErr = e;
+          if (attempt === 1) { log('The connection was cut. Sending once more ...', 'warn'); await new Promise(function (ok) { setTimeout(ok, 4000); }); }
+        }
+      }
+      body = null;
+      if (text === null) throw lastErr;
       try { ans = JSON.parse(text); } catch (e) { ans = { ok: false, message: /<html/i.test(text) ? 'The dashboard answered with a web page instead of a result. Check that it is deployed with access for anyone.' : 'The answer of the dashboard could not be read.' }; }
     } catch (e) {
-      ans = { ok: false, message: 'Could not reach the dashboard. Check the internet connection and try again. The dashboard may not be updated.' };
+      ans = { ok: false, message: 'The connection to the dashboard was cut twice. It may already be updated: open it and check the "As on" date, or try again (the same date is only replaced, never added).' };
     }
     if (ans.ok) {
       closePassword();
