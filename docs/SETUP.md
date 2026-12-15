@@ -52,6 +52,11 @@ The dashboard reads collection targets from the tab **Monthly_Targets** (made by
 ## Changing one section's target on the dashboard (v1.8)
 - Targets tab → Sections → **✎ Change** in the section's row. Enter the new monthly target (Rs lakh) and the **upload password**, then **Save target**.
 - The password is checked on the dashboard side exactly like an upload (same lockout after 5 wrong tries, logged in Upload_Log). It is never stored.
-- The change is written to `Monthly_Targets` as a *Section* row, with "Edited on the dashboard dd-mm-yyyy hh:mm (first: …)" in the last column, and an entry `TARGET EDITED` in `Upload_Log`.
+- The change is written to `Monthly_Targets` as a *Section* row. Column J **Per consumer (Rs)** keeps the new target per active consumer (target ÷ active consumers of the report day shown). Column I says when it was changed and the first value. `Upload_Log` gets a `TARGET EDITED` entry.
+- On later report days a changed section's target = Per consumer × that day's active consumers, so it rises or falls with its consumers.
 - Rule: a section row always wins. Every other section of the division keeps its share of the division target, worked out from active consumers on each report day. Sub division, division and circle targets are sums of their sections, so they change by themselves.
 - To undo a change, change it back (the first value is shown in the last column), or delete that row in `Monthly_Targets`.
+
+
+## Trend: amount collected each day
+The Trend tab shows, for the month of the report being viewed, each report's month-to-date collection less the previous report's. When a day had no report (for example a weekend), the figure covers the days since the last report and the table says so.

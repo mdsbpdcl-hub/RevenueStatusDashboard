@@ -10,6 +10,7 @@ exp = {}   # (lvl, key...) -> [cons, target, collection]
 for d, rows in secs.items():
     rws = [r for r in mt if r[0] == d and r[1] == month]
     sec_t = {(n(r[4]), n(r[5]), n(r[6])): float(r[7]) for r in rws if r[2] == 'Section'}
+    sec_r = {(n(r[4]), n(r[5]), n(r[6])): float(r[9]) for r in rws if r[2] == 'Section' and len(r) > 9 and str(r[9]).strip() != ''}   # changed on the dashboard: per consumer
     div_t = {n(r[4]): float(r[7]) for r in rws if r[2] == 'Division'}
     div_has_sec = {k[0] for k in sec_t}
     div_act = defaultdict(float)
@@ -17,7 +18,8 @@ for d, rows in secs.items():
     for r in rows:
         c, dv, sb, sc, act, col = n(r[1]), n(r[2]), n(r[3]), n(r[4]), float(r[5] or 0), float(r[15] or 0)
         k = (dv, sb, sc)
-        if k in sec_t: t = sec_t[k]                      # a section row always wins
+        if k in sec_r: t = sec_r[k] * act / 1e5          # changed on the dashboard: follows active consumers
+        elif k in sec_t: t = sec_t[k]                    # a section row always wins
         elif dv in div_t and div_act[dv] > 0: t = div_t[dv] * act / div_act[dv]   # others: share of the division target
         else: continue
         for key in (('c', d, c), ('d', d, c, dv), ('s', d, c, dv, sb), ('x', d, c, dv, sb, sc)):

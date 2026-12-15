@@ -24,6 +24,14 @@ R.prototype.saveSectionTarget=function(){var me=this;fetch('/api',{method:'POST'
 R.prototype.getDashboard=function(){var me=this;fetch('/api',{method:'POST',body:JSON.stringify({fn:'getDashboard',args:[].slice.call(arguments)})}).then(function(r){return r.json();}).then(function(x){me.ok&&me.ok(x);}).catch(function(e){me.bad&&me.bad(e);});};
 return new R();})()}};</script>`);
 http.createServer((req, res) => {
+  if (req.url === '/_addday' && req.method === 'POST') {   // test only: copy the day to a new date, one section's consumers scaled
+    let b = ''; req.on('data', c => b += c); req.on('end', () => { const q = JSON.parse(b);
+      Object.keys(secs).forEach(d => { const sh = ss.getSheetByName(d + '_Sections'), sm = ss.getSheetByName(d + '_Summary');
+        const day = sh.data.slice(1).filter(r => r[0] === sh.data[1][0]).map(r => { const n = r.slice(); n[0] = q.period;
+          if (q.d === d && r[2] === q.div && r[3] === q.sub && r[4] === q.sec) n[5] = Math.round(r[5] * q.factor); return n; });
+        day.forEach(r => sh.data.push(r)); const s0 = sm.data[1].slice(); s0[0] = q.period; s0[1] = q.period + ' 11:45:19'; sm.data.push(s0); });
+      env._props.DATA_VERSION = String(Date.now()); res.writeHead(200); res.end('{"ok":true}'); }); return;
+  }
   if (req.url === '/_targets') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ mt: ss.getSheetByName('Monthly_Targets').data, log: (ss.getSheetByName('Upload_Log') ? ss.getSheetByName('Upload_Log').data : []) })); }
   if (req.url === '/api' && req.method === 'POST') {
     let b = ''; req.on('data', c => b += c); req.on('end', () => {

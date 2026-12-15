@@ -674,14 +674,14 @@ function nm(x){return String(x==null?'':x).trim().toUpperCase();}
 function secKey(d,r){return d+'|'+nm(r[I.d])+'|'+nm(r[I.s])+'|'+nm(r[I.x]);}
 function buildTargets(){TG={};TGI={};if(!S.r)return;
   Object.keys(S.r.data).forEach(function(d){var b=S.r.data[d],rows=b.sections||[],info={month:b.mtMonth,nSec:0,nDiv:0,given:0,shared:0,edited:0,lost:0,lostT:0,dup:0,noCons:[]};
-    var secT={},secE={},divT={},divHasSec={},divAct={},seen={},usedDiv={};
+    var secT={},secE={},secR={},divT={},divHasSec={},divAct={},seen={},usedDiv={};
     (b.mt||[]).forEach(function(x){var t=Number(x[5]);if(!isFinite(t))return;var dv=nm(x[2]);
-      if(x[0]==='Section'){var k=dv+'|'+nm(x[3])+'|'+nm(x[4]);if(k in secT){info.dup++;return;}secT[k]=t;if(x[6]==='edited')secE[k]=1;divHasSec[dv]=1;info.nSec++;}
+      if(x[0]==='Section'){var k=dv+'|'+nm(x[3])+'|'+nm(x[4]);if(k in secT){info.dup++;return;}secT[k]=t;if(x[6]==='edited')secE[k]=1;if(x[7]!=null&&isFinite(x[7]))secR[k]=Number(x[7]);divHasSec[dv]=1;info.nSec++;}
       else{if(dv in divT){info.dup++;return;}divT[dv]=t;info.nDiv++;}});
     rows.forEach(function(r){var dv=nm(r[I.d]);divAct[dv]=(divAct[dv]||0)+(Number(r[I.act])||0);});
     rows.forEach(function(r){var dv=nm(r[I.d]),k=dv+'|'+nm(r[I.s])+'|'+nm(r[I.x]),act=Number(r[I.act])||0;
       var share=(dv in divT)&&divAct[dv]>0?divT[dv]*act/divAct[dv]:null;
-      if(k in secT){TG[d+'|'+k]={t:secT[k],how:secE[k]?'e':'s',share:share};seen[k]=1;if(secE[k])info.edited++;else info.given++;if(share!=null)usedDiv[dv]=1;}
+      if(k in secT){TG[d+'|'+k]={t:(k in secR)?secR[k]*act/1e5:secT[k],how:secE[k]?'e':'s',share:share,rate:(k in secR)?secR[k]:null};seen[k]=1;if(secE[k])info.edited++;else info.given++;if(share!=null)usedDiv[dv]=1;}
       else if(share!=null){TG[d+'|'+k]={t:share,how:'d'};usedDiv[dv]=1;info.shared++;}});
     Object.keys(secT).forEach(function(k){if(!seen[k]){info.lost++;info.lostT+=secT[k];}});
     Object.keys(divT).forEach(function(dv){if(usedDiv[dv])return;if(!(dv in divAct)){info.lost++;info.lostT+=divT[dv];}else info.noCons.push(dv);});
@@ -886,7 +886,7 @@ function vTargets(m){
   var canEdit=lvl==='x';
   h+='<div class="card"><div class="ctrl" style="margin:0"><div class="pills" id="tgLv" role="group" aria-label="Level">'+LV.map(function(x){return '<button data-l="'+x[0]+'" aria-pressed="'+(x[0]===lvl)+'">'+x[1]+'</button>';}).join('')+'</div>'+
     '<input id="tgQ" type="search" placeholder="Find" value="'+esc(S.tq)+'" aria-label="Find"><button class="btn" id="tgCsv">Download</button></div>'+
-    (canEdit?'<div class="tgnote">To change a section\'s target, use ✎ in its row. The upload password is needed. Sub division, division and circle targets add up by themselves.</div>':'')+
+    (canEdit?'<div class="tgnote">To change a section\'s target, use ✎ in its row. The upload password is needed. A changed target is kept per active consumer, so it follows the section\'s consumers on later days. Sub division, division and circle targets add up by themselves.</div>':'')+
     '<div class="tblwrap"><table class="tbl"><thead><tr>'+cols.map(function(c){return '<th class="'+(c[2]==='n'?'n':'')+'" data-s="'+c[0]+'">'+c[1]+(sk===c[0]?(sd<0?' ▾':' ▴'):'')+'</th>';}).join('')+(canEdit?'<th>Change</th>':'')+'</tr></thead><tbody>'+
     list.slice(0,S.tShow).map(function(g,gi){var w=Math.min(g.ach||0,1.2)/1.2*100,tg=canEdit?TG[secKey(g.d,g.rows[0].r)]:null;
       return '<tr><td>'+esc(g.name)+(tg&&tg.how==='e'?' <span class="edtag" title="Changed on the dashboard">changed</span>':'')+'</td><td class="sub2">'+esc(g.place)+'</td><td class="n">'+inr(g.c)+'</td>'+
@@ -910,7 +910,7 @@ function vTargets(m){
 }
 /* ---------- change one section's target (upload password; the password is never kept) ---------- */
 function openTargetEdit(g){if(!g)return;var o=g.rows[0],r=o.r,tg=TG[secKey(o.d,r)],act=Number(r[I.act])||0,month=S.r.data[o.d].mtMonth;
-  var cur=tg?tg.t:null,howTxt=!tg?'No target is fixed for this section yet.':tg.how==='e'?'Changed earlier on the dashboard.':tg.how==='s'?'Section target as given in the target list.':'Its share of the division target, by active consumers.';
+  var cur=tg?tg.t:null,howTxt=!tg?'No target is fixed for this section yet.':tg.how==='e'?'Changed earlier on the dashboard: ₹ '+inr(tg.rate,2)+' per active consumer, so it follows the active consumers of each day.':tg.how==='s'?'Section target as given in the target list.':'Its share of the division target, by active consumers.';
   var mon=(function(){var p=String(month).split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+p[1]-1]+' '+p[0];})();
   var box=document.createElement('div');box.className='tedit';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Change section target');
   box.innerHTML='<div class="tecard"><h3>Change section target</h3>'+
@@ -924,7 +924,7 @@ function openTargetEdit(g){if(!g)return;var o=g.rows[0],r=o.r,tg=TG[secKey(o.d,r
     '<div class="tebtns"><button class="btn" id="teNo">Cancel</button><button class="btn solid" id="teGo">Save target</button></div></div>';
   (document.fullscreenElement||document.body).appendChild(box);
   var tI=box.querySelector('#teT'),pI=box.querySelector('#teP'),msg=box.querySelector('#teMsg'),go=box.querySelector('#teGo');
-  function pcLine(){var v=Number(tI.value);box.querySelector('#tePc').textContent=tI.value!==''&&isFinite(v)&&act?'That is ₹ '+inr(v*1e5/act)+' per active consumer. Sub division, division and circle targets will change by '+lk(v-(cur||0))+'.':'';}
+  function pcLine(){var v=Number(tI.value);box.querySelector('#tePc').textContent=tI.value!==''&&isFinite(v)&&act?'It will be kept as ₹ '+inr(v*1e5/act,2)+' per active consumer, so on later days it rises or falls with the section\'s active consumers. Today sub division, division and circle targets change by '+lk(v-(cur||0))+'.':'';}
   tI.oninput=pcLine;pcLine();
   function close(){pI.value='';box.remove();document.removeEventListener('keydown',key);}
   function key(e){if(e.key==='Escape')close();}
@@ -932,10 +932,11 @@ function openTargetEdit(g){if(!g)return;var o=g.rows[0],r=o.r,tg=TG[secKey(o.d,r
   box.querySelector('#teNo').onclick=close;box.onclick=function(e){if(e.target===box)close();};
   go.onclick=function(){var v=Number(tI.value);
     if(tI.value===''||!isFinite(v)||v<0||v>100000){msg.textContent='Enter the target in ₹ lakh, from 0 to 1,00,000.';tI.focus();return;}
+    if(!act){msg.textContent='This section has no active consumers today, so a target per consumer cannot be set.';return;}
     if(!pI.value){msg.textContent='Enter the upload password.';pI.focus();return;}
     if(!(window.google&&google.script&&google.script.run)){msg.textContent='Saving is not possible here.';return;}
     go.disabled=true;go.textContent='Saving...';msg.textContent='';
-    var req={password:pI.value,discom:o.d,month:month,circle:r[I.c],division:r[I.d],sub:r[I.s],section:r[I.x],target:Math.round(v*100)/100};pI.value='';
+    var req={password:pI.value,discom:o.d,month:month,period:S.r.period,circle:r[I.c],division:r[I.d],sub:r[I.s],section:r[I.x],target:Math.round(v*100)/100};pI.value='';
     google.script.run.withSuccessHandler(function(res){
         if(res&&res.ok){close();toast(res.message+' The dashboard is refreshing.',6000);load(S.r.period);}
         else{go.disabled=false;go.textContent='Save target';msg.textContent=(res&&res.message)||'The target could not be saved. Nothing was changed.';pI.focus();}})
@@ -1304,7 +1305,18 @@ function vTrend(m){
   var who=S.discom==='ALL'?(ds.length>1?'Bihar':ds[0]):S.discom;
   var h=sechead('Trend · '+esc(who),pts.length+' dates');
   if(pts.length<2){m.innerHTML=h+'<div class="card"><div class="empty">The trend appears once reports of two or more dates are in.</div></div>';return;}
-  h+='<div class="intro"><div class="card"><h3>Collection efficiency by report date</h3>'+lineChart(pts.map(function(x){return {p:x.p,v:x.dem>0?x.col/x.dem:null};}))+'</div>'+
+  /* amount collected each day: this report's month-to-date collection less the previous report's in the same month */
+  var daily=pts.map(function(x,i){var pv=i>0?pts[i-1]:null,same=pv&&pv.p.slice(0,7)===x.p.slice(0,7);
+    var gap=same?Math.round((Date.parse(x.p)-Date.parse(pv.p))/864e5):Number(x.p.slice(8,10));
+    return {p:x.p,v:same?x.col-pv.col:x.col,mtd:x.col,days:gap,from:same?pv.p:null};});
+  var mon0=String(S.r.period).slice(0,7);daily=daily.filter(function(x){return x.p.slice(0,7)===mon0&&x.p<=S.r.period;});
+  var dshow=daily.slice(-31).reverse();
+  h+='<div class="card"><h3>Amount collected each day<small>₹ lakh · '+(function(){var q=mon0.split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+q[1]-1]+' '+q[0];})()+' · each report less the one before it</small></h3>'+
+    colChart(daily.map(function(x){return {p:x.p,v:x.v,tip:(x.days>1?(x.from?'Since '+dmy(x.from)+' ('+x.days+' days)':'1st to '+dmy(x.p)+' ('+x.days+' days)'):'One day')};}),'var(--t1)','L',21)+
+    '<div class="tblwrap" style="max-height:340px"><table class="tbl"><thead><tr><th>Report date</th><th class="n">Collected that day (₹ L)</th><th class="n">Month to date (₹ L)</th><th>Covers</th></tr></thead><tbody>'+
+    dshow.map(function(x){return '<tr><td>'+dmy(x.p)+'</td><td class="n"><b>'+inr(x.v,2)+'</b></td><td class="n">'+inr(x.mtd,2)+'</td><td class="sub2">'+(x.days>1?(x.from?x.days+' days since '+dmy(x.from):'1st to '+dmy(x.p).slice(0,5)+' ('+x.days+' days)'):'1 day')+'</td></tr>';}).join('')+
+    '</tbody></table></div></div>';
+  h+='<div class="intro" style="margin-top:14px"><div class="card"><h3>Collection efficiency by report date</h3>'+lineChart(pts.map(function(x){return {p:x.p,v:x.dem>0?x.col/x.dem:null};}))+'</div>'+
     '<div class="grid2" style="margin-top:14px"><div class="card"><h3>Collection by report date<small>₹ Crore</small></h3>'+colChart(pts.map(function(x){return {p:x.p,v:x.col/100};}),'var(--exc)')+'</div>'+
     '<div class="card"><h3>Demand by report date<small>₹ Crore</small></h3>'+colChart(pts.map(function(x){return {p:x.p,v:x.dem/100};}),'var(--a)')+'</div></div></div>';
   m.innerHTML=h;
@@ -1317,8 +1329,8 @@ function lineChart(pts){var W=760,H=230,L=48,R=14,T=16,B=30,vals=pts.map(functio
   g+='<path d="'+d+' L'+x(pts.length-1).toFixed(1)+' '+y(0)+' L'+x(0).toFixed(1)+' '+y(0)+' Z" fill="url(#lg)"/><path d="'+d+'" fill="none" stroke="var(--a)" stroke-width="2.5" stroke-linejoin="round"/>';
   var step=Math.ceil(pts.length/10);pts.forEach(function(p,i){g+='<circle cx="'+x(i)+'" cy="'+y(p.v||0)+'" r="5" fill="var(--a)" stroke="#fff" stroke-width="2"/><rect x="'+(x(i)-14)+'" y="'+T+'" width="28" height="'+(H-T-B)+'" fill="transparent" data-tip="<b>'+pct(p.v)+'</b>'+dmy(p.p)+'"/>';if(i%step===0||i===pts.length-1)g+='<text x="'+x(i)+'" y="'+(H-8)+'" font-size="11" text-anchor="middle" fill="var(--muted)">'+dmy(p.p).slice(0,5)+'</text>';});
   return g+'</svg></div>';}
-function colChart(pts,colour){var show=pts.slice(-14),mx=show.reduce(function(s,p){return Math.max(s,p.v);},0)||1;
-  return '<div class="cols">'+show.map(function(p){var hgt=Math.max(0,p.v/mx*86);return '<div class="colw" data-tip="<b>₹ '+inr(p.v,2)+' Cr</b>'+dmy(p.p)+'"><div class="cv">'+inr(p.v,0)+'</div><div class="bar" style="--bc:'+colour+(still?';height:'+hgt+'%':'')+'" data-h="'+hgt.toFixed(1)+'%"></div></div>';}).join('')+'</div><div class="collabs">'+show.map(function(p){return '<div>'+dmy(p.p).slice(0,5)+'</div>';}).join('')+'</div>';}
+function colChart(pts,colour,unit,count){var show=pts.slice(-(count||14)),mx=show.reduce(function(s,p){return Math.max(s,p.v);},0)||1,u=unit==='L'?' L':' Cr';
+  return '<div class="cols">'+show.map(function(p){var hgt=Math.max(0,p.v/mx*86);return '<div class="colw" data-tip="<b>₹ '+inr(p.v,2)+u+'</b>'+dmy(p.p)+(p.tip?'<br>'+p.tip:'')+'"><div class="cv">'+inr(p.v,0)+'</div><div class="bar" style="--bc:'+colour+(still?';height:'+hgt+'%':'')+'" data-h="'+hgt.toFixed(1)+'%"></div></div>';}).join('')+'</div><div class="collabs">'+show.map(function(p){return '<div>'+dmy(p.p).slice(0,5)+'</div>';}).join('')+'</div>';}
 
 window.__rcd={S:S,onData:onData,render:render};
 load(null);

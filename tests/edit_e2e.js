@@ -46,6 +46,13 @@ const num = t => Number(String(t).replace(/[^0-9.\-]/g, '')) || 0;
     res[c.d] = { before, after, delta: Object.fromEntries(Object.keys(before).map(k => [k, +(after[k] - before[k]).toFixed(2)])), sibling: sib && sib[0], sibBefore, sibAfter, tagged, saved: r.msg };
   }
   await lvl('x'); await p.fill('#tgQ', 'BOARD COLONY'); await p.waitForTimeout(250); await p.screenshot({ path: OUT + '/after_edit.png' });
+  // next report day: Board Colony's active consumers up 10%; its target must follow, the division share of the others must not move
+  const cons = async () => { await lvl('x'); await find('BOARD COLONY'); const r = (await rows()).find(x => x[0].startsWith('BOARD COLONY') && x[1].indexOf('BOARD COLONY') >= 0); return [num(r[2]), num(r[3])]; };
+  const [c1, t1] = await cons(); const sibDiv1 = await targetOf('d', 'NEW CAPITAL');
+  await p.request.post('http://localhost:8090/_addday', { data: { period: '2026-12-16', d: 'SBPDCL', div: 'NEW CAPITAL', sub: 'BOARD COLONY', sec: 'BOARD COLONY', factor: 1.10 } });
+  await p.reload(); await p.waitForSelector('.tab[data-t="tgt"]'); await p.click('.tab[data-t="tgt"]'); await p.waitForSelector('#tgLv');
+  const asOn = await p.$eval('#fPeriod', e => e.value); const [c2, t2] = await cons(); const div2 = await targetOf('d', 'NEW CAPITAL');
+  res.nextDay = { asOn, consumers: [c1, c2], target: [t1, t2], expected: +(t1 * c2 / c1).toFixed(2), divisionTarget: [sibDiv1, div2] };
   const how = await p.$eval('.how', e => e.innerText.replace(/\s+/g, ' '));
   const store = await (await p.request.get('http://localhost:8090/_targets')).json();
   const edited = store.mt.filter(r => /^Edited on the dashboard/.test(String(r[8])));

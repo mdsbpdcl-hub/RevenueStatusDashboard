@@ -51,7 +51,7 @@ var CONFIG_VERSION = '1.8';
 // Monthly collection targets (Rs Lakh). Level = Section (target given per section) or Division (shared on the page
 // among the division's sections by active consumers). Edited by hand; uploads never write here.
 var MT_TAB = 'Monthly_Targets';
-var MT_HEAD = ['DISCOM', 'Month (YYYY-MM)', 'Level', 'Circle', 'Division', 'Sub Division', 'Section', 'Target (Rs Lakh)', 'From file'];
+var MT_HEAD = ['DISCOM', 'Month (YYYY-MM)', 'Level', 'Circle', 'Division', 'Sub Division', 'Section', 'Target (Rs Lakh)', 'From file', 'Per consumer (Rs)'];
 // Settings tabs read by the browser upload page (created by menu: Revenue Dashboard > Create settings tabs)
 var CFG = {
   settings: { name: 'Config_Settings', head: ['Setting', 'Value', 'Meaning'] },
@@ -492,13 +492,15 @@ function getDashboard(period, code) {
 function readMonthlyTargets_(ss, month) {
   var out = {}, sh = ss.getSheetByName(MT_TAB);
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(function (r) {
+  sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues().forEach(function (r) {
     var m = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM') : String(r[1]).trim();
     var t = Number(r[7]);
     if (m !== month || r[7] === '' || !isFinite(t)) return;
     var d = String(r[0]).trim().toUpperCase(), lv = /^sec/i.test(String(r[2])) ? 'Section' : 'Division';
     function up(x) { return String(x == null ? '' : x).trim().toUpperCase(); }
-    (out[d] = out[d] || []).push([lv, up(r[3]), up(r[4]), up(r[5]), up(r[6]), t, /^edited on the dashboard/i.test(String(r[8] || '')) ? 'edited' : '']);
+    var rate = Number(r[9]);   // a target changed on the dashboard is kept per active consumer
+    (out[d] = out[d] || []).push([lv, up(r[3]), up(r[4]), up(r[5]), up(r[6]), t, /^edited on the dashboard/i.test(String(r[8] || '')) ? 'edited' : '',
+      r[9] !== '' && isFinite(rate) && rate >= 0 ? rate : null]);
   });
   return out;
 }
@@ -508,7 +510,9 @@ function readMonthlyTargets_(ss, month) {
  * (same password, lockout and log as an upload). The row goes into Monthly_Targets as a Section row; a section
  * row always wins over its division's share. Sub division, division and circle targets are sums of their
  * sections, so they change by themselves; the other sections of the division keep their share by active consumers.
- * req: {password, discom, month (YYYY-MM), division, sub, section, target (Rs lakh)}
+ * The new target is kept as an amount per active consumer (target / active consumers of the report day shown),
+ * so on later days the section's target follows its active consumers.
+ * req: {password, discom, month (YYYY-MM), period (YYYY-MM-DD shown), division, sub, section, target (Rs lakh)}
  */
 function saveSectionTarget(req) {
   var lock = LockService.getScriptLock();
@@ -530,11 +534,16 @@ function saveSectionTarget(req) {
     function up(x) { return String(x == null ? '' : x).trim().toUpperCase(); }
     var key = [up(req.division), up(req.sub), up(req.section)];
     if (!key[0] || !key[2]) return fail_('BAD_SECTION', 'The section is not named. Nothing was changed.');
-    var ss = SpreadsheetApp.openById(SPREADSHEET_ID), found = null;
+    var ss = SpreadsheetApp.openById(SPREADSHEET_ID), found = null, per = String(req.period || '');
     readRows_(ss, TAB.sections(d)).forEach(function (r) {
-      if (String(r[0]).slice(0, 7) === month && up(r[2]) === key[0] && up(r[3]) === key[1] && up(r[4]) === key[2]) found = r;
+      var rp = String(r[0]);
+      if (rp.slice(0, 7) !== month || up(r[2]) !== key[0] || up(r[3]) !== key[1] || up(r[4]) !== key[2]) return;
+      if (per ? rp === per : (!found || rp > String(found[0]))) found = r;
     });
     if (!found) return fail_('NO_SECTION', 'This section is not in the ' + d + ' figures for ' + month + '. Nothing was changed.');
+    var act = Number(found[5]);
+    if (!(act > 0)) return fail_('NO_CONSUMERS', 'This section has no active consumers on ' + found[0] + ', so a target per consumer cannot be set. Nothing was changed.');
+    var rate = round_(t * 1e5 / act, 4);
     ensureTargetsTab_(ss);
     var sh = ss.getSheetByName(MT_TAB), n = sh.getLastRow(), vals = n > 1 ? sh.getRange(2, 1, n - 1, 9).getValues() : [], row = -1, old = null, oldSrc = '';
     vals.forEach(function (r, i) {
@@ -547,14 +556,16 @@ function saveSectionTarget(req) {
       (old === null || old === '' ? 'division share' : round_(old, 2) + (oldSrc ? ' from ' + oldSrc : ''));
     var stamp = Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH:mm');
     var vals2 = [d, month, 'Section', String(found[1]), String(found[2]), String(found[3]), String(found[4]), t,
-      'Edited on the dashboard ' + stamp + (first ? ' (first: ' + first + ')' : '')];
+      'Edited on the dashboard ' + stamp + ': Rs ' + round_(rate, 2) + ' per consumer x ' + act + ' active consumers on ' + found[0] + (first ? ' (first: ' + first + ')' : ''), rate];
     var at = row > 0 ? row : sh.getLastRow() + 1;
     sh.getRange(at, 1, 1, 7).setNumberFormat('@');
-    sh.getRange(at, 1, 1, 9).setValues([vals2]);
+    if (String(sh.getRange(1, 10).getValue()) === '') sh.getRange(1, 10).setValue(MT_HEAD[9]).setFontWeight('bold');
+    sh.getRange(at, 1, 1, 10).setValues([vals2]);
     sh.getRange(at, 8).setNumberFormat('#,##0.00');
+    sh.getRange(at, 10).setNumberFormat('#,##0.00');
     logUpload_('TARGET EDITED', d, month, '', '', '', String(found[4]) + ' (' + found[3] + ', ' + found[2] + '): ' +
-      (old === null || old === '' ? 'division share' : round_(old, 2)) + ' -> ' + t + ' Rs lakh', 'dashboard', '');
-    return { ok: true, message: 'Target of ' + found[4] + ' saved: Rs ' + t + ' lakh for ' + month + '.' };
+      (old === null || old === '' ? 'division share' : round_(old, 2)) + ' -> ' + t + ' Rs lakh (Rs ' + round_(rate, 2) + ' per consumer)', 'dashboard', '');
+    return { ok: true, message: 'Target of ' + found[4] + ' saved: Rs ' + round_(rate, 2) + ' per active consumer (Rs ' + t + ' lakh with ' + act + ' consumers).' };
   } catch (err) {
     return fail_('WRITE_FAILED', 'The target could not be saved (' + String(err && err.message || err).slice(0, 120) + '). Nothing was changed.');
   } finally {

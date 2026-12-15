@@ -18,6 +18,8 @@ function makeEnv() {
       return {
         setValues(v) { if (v.length !== nr || v.some(x => x.length !== nc)) throw new Error('size mismatch'); for (let i = 0; i < nr; i++) { sh.data[r - 1 + i] = sh.data[r - 1 + i] || []; for (let j = 0; j < nc; j++) sh.data[r - 1 + i][c - 1 + j] = v[i][j]; } return this; },
         getValues() { const o = []; for (let i = 0; i < nr; i++) { const row = sh.data[r - 1 + i] || []; const x = []; for (let j = 0; j < nc; j++) x.push(row[c - 1 + j] === undefined ? '' : row[c - 1 + j]); o.push(x); } return o; },
+        getValue() { const row = sh.data[r - 1] || []; return row[c - 1] === undefined ? '' : row[c - 1]; },
+        setValue(v) { sh.data[r - 1] = sh.data[r - 1] || []; sh.data[r - 1][c - 1] = v; return this; },
         setNumberFormat() { return this; }, setFontWeight() { return this; }
       };
     }
