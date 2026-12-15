@@ -7,22 +7,20 @@
 <title>Bihar Revenue Collection</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   color-scheme: light;
-  --ink:#1c2551; --ink2:#55618a; --muted:#8792b4; --line:rgba(28,37,81,.09); --track:#eef1f8; --card:#ffffff;
+  --ink:#1d2433; --ink2:#4f5a6e; --muted:#667085; --faint:#98a2b3; --line:#e7eaf0; --track:#eef0f5; --card:#ffffff;
+  --t1:#E8894A; --t2:#F5B98C; --tl:#FDEDE0; --td:#8A4513;
   --sb:#2a78d6; --nb:#eb6834; --dig:#2a78d6; --cash:#eb6834; --smart:#2a78d6; --nsmart:#1baf7a;
   --exc:#0ca30c; --gd:#6cbf4e; --avg:#fab219; --poor:#d03b3b; --nodata:#b6bed3; --neg:#8792b4;
   --exc-bg:#e6f7e6; --gd-bg:#effae6; --avg-bg:#fff3d1; --poor-bg:#fde3e3; --nodata-bg:#f0f2f8; --neg-bg:#eef0f6;
 }
-body, body[data-theme="sky"]{ --a:#2f7df6; --a2:#22c1dc; --w1:#d6e6ff; --w2:#d5f3fb; --w3:#e9e4ff; --glow:rgba(47,125,246,.16); }
-body[data-theme="mint"]{ --a:#0a9b85; --a2:#4eb068; --w1:#cff5ea; --w2:#dcf1ff; --w3:#ecf8d4; --glow:rgba(10,155,133,.16); }
-body[data-theme="sunrise"]{ --a:#f0752f; --a2:#f7a531; --w1:#ffe3cf; --w2:#fff1c7; --w3:#ffdfea; --glow:rgba(240,117,47,.16); }
-body[data-theme="lavender"]{ --a:#7a65c2; --a2:#e27aab; --w1:#e6e0ff; --w2:#ffe2f0; --w3:#dcebff; --glow:rgba(122,101,194,.16); }
+body{ --a:var(--t1); --a2:var(--t2); --w1:var(--tl); --w2:var(--tl); --w3:var(--tl); --glow:transparent; }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{color:var(--ink);font:15px/1.45 "Outfit","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%;
+body{color:var(--ink);font:15px/1.45 "Nunito","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%;
   background:
     radial-gradient(900px 520px at 4% -6%, var(--w1), transparent 62%),
     radial-gradient(820px 520px at 100% 2%, var(--w2), transparent 60%),
@@ -415,9 +413,58 @@ body.presOn{overflow:hidden}
 }
 @media (max-width:350px){.tiles{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ================= My Dashboard Style ================= */
+body{background:#f3f5f9;background-attachment:scroll}
+.top{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:1px solid var(--line)}
+.bolt,.pulse{background:var(--tl);border:1px solid var(--t2);box-shadow:none;border-radius:10px}
+.bolt svg path,.pulse svg path{fill:var(--td)}
+.pulse{border-radius:14px}
+.brand h1{font-weight:800;letter-spacing:-.01em}
+.datepill svg{color:var(--td)}
+.seg{background:var(--track)}
+.seg button[aria-pressed="true"]{background:var(--tl);color:var(--td);box-shadow:inset 0 0 0 1px var(--t2)}
+.card{border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(29,36,51,.04)}
+.ctrl select,.ctrl input,.state input,.pnav select{border-radius:10px;box-shadow:none}
+.pills{border-radius:10px;box-shadow:none}
+.pills button{border-radius:8px}
+.pills button[aria-pressed="true"]{background:var(--tl);color:var(--td);box-shadow:inset 0 0 0 1px var(--t2)}
+.tabsbar .pills{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:2px}
+.tabsbar .pills button{border-radius:0;background:transparent;color:var(--ink2);padding:10px 12px;min-height:42px;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabsbar .pills button[aria-pressed="true"]{background:transparent;color:var(--td);border-bottom-color:var(--t1);box-shadow:none;font-weight:800}
+.btn{border-radius:10px;color:var(--td)}
+.btn:hover,.hbtn:hover{background:#f7f8fb}
+.btn.solid{background:var(--tl);color:var(--td);border:1px solid var(--t2)}
+.btn.solid:hover{background:var(--tl);filter:brightness(.98)}
+.hbtn{border-radius:10px;color:var(--td)}
+.hbtn svg{color:var(--td)}
+.iconbtn{background:#fff;border:1px solid var(--line);color:var(--td);border-radius:10px}
+.count{color:var(--td);background:var(--tl);border-color:var(--t2)}
+.dialcard{background:#fff}
+.kpi,.stat{background:#fff;border:1px solid var(--line);border-left:4px solid var(--kc);border-radius:12px;box-shadow:0 1px 2px rgba(29,36,51,.04)}
+.kpi .ico{background:var(--k1);border-radius:10px}
+.kpi .val,.stat .v,.dialval .v,.pr .pt b,.prow .nm b,.pm b,.tbr .v,.mv,.dstats .v{font-variant-numeric:lining-nums tabular-nums}
+.kpi .val,.stat .v,.dialval .v,.pr .pt b{font-weight:800;letter-spacing:-.01em}
+.rrow.lead .no{background:var(--tl);color:var(--td)}
+.dchip{background:#fff;color:var(--dc,var(--td));border:1px solid var(--dc,var(--t2))}
+.tip{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 26px -10px rgba(29,36,51,.25)}
+.toast{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:0 12px 30px -12px rgba(29,36,51,.3)}
+.toast a,.toast button{color:var(--td)}
+.phead{background:#fff;border-bottom:1px solid var(--line)}
+.pk{border:1px solid var(--line);border-radius:10px;box-shadow:none}
+.panel{border-radius:0}
+.pdfmenu{border-radius:10px;box-shadow:0 14px 30px -14px rgba(29,36,51,.3)}
+.pdfmenu button{border-radius:8px}
+.pdfmenu button:hover{background:var(--tl)}
+.pres{background:#f3f5f9}
+.prow:hover{background:var(--tl)}
+.tbl th{background:#f5f7fa}
+.tbl th:first-child{background:#f5f7fa}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--t2);outline-offset:2px}
+.panel:not(.on){box-shadow:none;visibility:hidden}
+.panel{background:#f3f5f9}
 </style>
 </head>
-<body data-theme="sky">
+<body>
 <header class="top">
   <div class="wrap">
     <div class="brand">
@@ -430,7 +477,6 @@ body.presOn{overflow:hidden}
     <div class="seg" id="fDiscom" role="group" aria-label="Bihar or one DISCOM"></div>
     <span class="pdfwrap"><button class="hbtn" id="hdrPdf" aria-haspopup="true" title="PDF reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15l3 3 3-3"/></svg><span>PDF reports</span></button><span class="pdfmenu" id="hdrPdfM" role="menu"></span></span>
     <button class="hbtn" id="presBtn" title="Full screen circle view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
-    <div class="swatches" id="themes" role="group" aria-label="Colour theme"></div>
     <button class="iconbtn" id="refresh" title="Refresh" aria-label="Refresh">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
     </button>
@@ -482,8 +528,6 @@ var BV={};BANDS.forEach(function(b){BV[b.k]=b;});
 var DCOL={SBPDCL:'var(--sb)',NBPDCL:'var(--nb)'};
 var DIAL_MAX=1.5;
 var TABS=[['overview','Overview'],['tgt','Targets'],['tb','Top & Bottom'],['div','Divisions'],['sub','Sub Divisions'],['sec','Sections'],['chan','Payment Channels'],['cons','Consumers'],['trend','Trend']];
-var THEMES=[{v:'sky',t:'Sky',c:'linear-gradient(135deg,#2f7df6,#22c1dc)'},{v:'mint',t:'Mint',c:'linear-gradient(135deg,#0a9b85,#4eb068)'},
-            {v:'sunrise',t:'Sunrise',c:'linear-gradient(135deg,#f0752f,#f7a531)'},{v:'lavender',t:'Lavender',c:'linear-gradient(135deg,#7a65c2,#e27aab)'}];
 var ICON={
   bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   wallet:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2M3 9.5h18"/>',
@@ -510,11 +554,9 @@ function bstyle(b){return '--sc:var(--'+BV[b].v+');--sbg:var(--'+BV[b].v+'-bg)';
 function chip(b){return '<span class="chip" style="'+bstyle(b)+'"><i>'+BV[b].ic+'</i>'+esc(b)+'</span>';}
 function badge(b){return '<span class="badge" style="'+bstyle(b)+'"><i>'+BV[b].ic+'</i>'+esc(b)+'</span>';}
 
-/* ---------- themes ---------- */
-(function(){var box=$('themes'),saved=store('rcdTheme');
-  function apply(v){document.body.setAttribute('data-theme',v);Array.prototype.forEach.call(box.children,function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===v));});store('rcdTheme',v);}
-  THEMES.forEach(function(t){var b=document.createElement('button');b.setAttribute('data-v',t.v);b.title=t.t;b.setAttribute('aria-label',t.t+' theme');b.style.background=t.c;b.onclick=function(){apply(t.v);};box.appendChild(b);});
-  apply(THEMES.some(function(t){return t.v===saved;})?saved:'sky');})();
+/* ---------- scope colours: Bihar orange, NBPDCL green, SBPDCL purple (very light fills, dark writing) ---------- */
+var SCOPE_COL={ALL:['#E8894A','#F5B98C','#FDEDE0','#8A4513'],NBPDCL:['#5FAF7E','#A8D8B9','#E8F6EE','#1F6B43'],SBPDCL:['#9A80D2','#C9B9EC','#F2EDFB','#4F3A8C']};
+function applyScope(){var c=SCOPE_COL[S.discom]||SCOPE_COL.ALL,r=document.documentElement.style;r.setProperty('--t1',c[0]);r.setProperty('--t2',c[1]);r.setProperty('--tl',c[2]);r.setProperty('--td',c[3]);}
 
 /* ---------- tooltip + motion ---------- */
 var tip=$('tip');
@@ -670,6 +712,7 @@ Array.prototype.forEach.call($('tabs').querySelectorAll('.tab'),function(b){b.on
 
 function render(){
   if(!S.r)return;
+  applyScope();
   buildFilters();computeGone();buildTargets();
   Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){var on=b.getAttribute('data-t')===S.tab;b.setAttribute('aria-pressed',String(on));b.classList.toggle('on',on);});
   var f={overview:vOverview,tgt:vTargets,tb:vTopBottom,div:vDivisions,sub:vSubs,sec:vSections,chan:vChannels,cons:vConsumers,trend:vTrend}[S.tab];
