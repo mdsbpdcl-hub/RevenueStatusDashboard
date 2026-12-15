@@ -32,7 +32,7 @@ python3 dash_targets_check.py <sections.json> <monthly_targets.json> 2026-12 <ou
 
 ```
 node dash_server.js <sections.json> <monthly_targets.json> &
-node tb_e2e.js <out folder> <node_modules with jspdf@2.5.1 and jspdf-autotable@3.8.2>   # exports all five PDFs
+node tb_e2e.js <out folder> <node_modules ...>   # Top & Bottom figures only; its PDF steps used the old in-view buttons, now covered by pres_e2e.js
 python3 tb_check.py <sections.json> <monthly_targets.json> 2026-12 <out folder>         # recomputes every top/bottom list
 ```
 
