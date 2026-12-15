@@ -229,14 +229,15 @@ button.chip[aria-pressed="true"]{border-color:var(--sc)}
 .tbcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:8px}
 .tbcols h4{font-size:12.5px;font-weight:600;color:var(--ink2);margin:0 0 6px;display:flex;align-items:center;gap:6px}
 .tbcols h4 i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.tbr{display:grid;grid-template-columns:26px minmax(0,1fr) 54px 54px;gap:8px;align-items:center;padding:5px 2px;border-radius:10px}
+.tbr{display:grid;grid-template-columns:26px minmax(0,1fr) 46px 72px;gap:8px;align-items:center;padding:5px 2px;border-radius:10px}
 .tbr .no{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700}
 .tbr .no.top{background:var(--exc-bg,#eaf8f0);color:#1a8a4c}.tbr .no.bot{background:var(--poor-bg,#fff0ee);color:#b8352b}
 .tbr .nm{min-width:0}.tbr .nm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
 .tbr .nm small{display:block;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tbr .bar{height:6px;border-radius:999px;background:var(--track);position:relative;overflow:hidden}
 .tbr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
-.tbr .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:13.5px}
+.tbr .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:13.5px;line-height:1.15}
+.tbr .v small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
 .tbnote{color:var(--muted);font-size:12.5px;padding:6px 2px}
 .grp{margin-top:14px}
 .grp .gh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
@@ -283,6 +284,9 @@ body.presOn{overflow:hidden}
 .prow .nm small{color:var(--muted);font-size:12px}
 .pm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;font-size:12px;color:var(--muted)}
 .pm b{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pm b small{font-size:12px;font-weight:500;color:var(--muted);margin-left:4px}
+.pres .tbl td.sub2{font-size:13px;color:var(--muted)}
+.pres .tbl td .pb{display:block;font-size:11px;font-weight:500;color:var(--muted)}
 .pm .trk{grid-column:1/-1;height:6px;border-radius:99px;background:var(--track);overflow:hidden}
 .pm .trk i{display:block;height:100%;border-radius:99px}
 @media (max-width:1180px){.ptiles{grid-template-columns:repeat(3,minmax(0,1fr))}.fsgrid{grid-template-columns:minmax(0,1fr)}}
@@ -491,7 +495,9 @@ var S={r:null,discom:'ALL',circle:'',div:'',sub:'',tab:'overview',band:'',search
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function inr(x,d){if(x==null||!isFinite(x))return '-';return Number(x).toLocaleString('en-IN',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
+function indNum(x,d){d=d||0;var neg=x<0,t=Math.abs(Number(x)).toFixed(d).split('.'),i=t[0],last=i.slice(-3),rest=i.slice(0,-3);
+  if(rest)last=rest.replace(/\B(?=(\d{2})+(?!\d))/g,',')+','+last;var out=last+(d?'.'+t[1]:'');return (neg&&/[1-9]/.test(out)?'-':'')+out;}
+function inr(x,d){if(x==null||!isFinite(x))return '-';return indNum(x,d);}
 function crN(l){return l==null?'-':inr(l/100,2);}
 function lk(l){return l==null?'-':'₹ '+inr(l,2)+' L';}
 function pct(x,d){return x==null||!isFinite(x)?'-':(x*100).toFixed(d==null?1:d)+'%';}
@@ -847,11 +853,15 @@ function mElig(g,m){if(m!=='t')return g.a.elig;var act=g.a.act;return (act==null
 function topBottom(gs,m,n){var el=gs.filter(function(g){return mElig(g,m);}).sort(function(x,y){return mVal(y,m)-mVal(x,m);});
   var top=el.slice(0,n),rest=el.slice(n);return {top:top,bot:rest.slice(Math.max(0,rest.length-n)).reverse(),n:el.length};}
 function ctxOf(g,lvl){return lvl==='c'?g.d:lvl==='d'?g.circle+' · '+g.d:lvl==='s'?g.div+' · '+g.circle:g.sub+' · '+g.div;}
+/* names in normal case for display: Begusarai, Kankarbagh(2), R.K.Nagar; SBPDCL, NBPDCL, PESU and Roman numerals stay in capitals */
+var PN_KEEP={SBPDCL:1,NBPDCL:1,PESU:1,I:1,II:1,III:1,IV:1,VI:1,VII:1,VIII:1,IX:1};
+function PN(x){return String(x==null?'':x).replace(/[A-Za-z]+/g,function(w){var u=w.toUpperCase();return PN_KEEP[u]?u:u.charAt(0)+u.slice(1).toLowerCase();});}
+function lk0(l){return l==null?'-':'₹ '+inr(l)+' L';}
 function mTip(g,m){var a=g.a;return m==='t'?(g.tx?'<b>'+pct(g.tx.ach)+'</b>of target<br>Target '+lk(g.tx.t)+'<br>Collected '+lk(g.tx.col)+'<br>Left '+lk(g.tx.bal):''):'<b>'+pct(a.eff)+'</b>collection efficiency<br>Demand '+lk(a.dem)+'<br>Collection '+lk(a.col)+'<br>Gap '+lk(a.gap);}
 function tbRows(list,kind,m,lvl,start){if(!list.length)return '<div class="tbnote">'+(kind==='top'?'No unit large enough to rank':'All shown under Top')+'</div>';
   var mx=m==='t'?1.2:1.5;
   return list.map(function(g,i){var v=mVal(g,m),col=m==='t'?'linear-gradient(90deg,var(--a),var(--a2))':bvar(g.a.band);
-    return '<div class="tbr" data-tip="'+esc(mTip(g,m))+'"><span class="no '+kind+'">'+((start||0)+i+1)+'</span><span class="nm"><b>'+esc(g.name)+'</b><small>'+esc(ctxOf(g,lvl))+'</small></span><span class="bar"><i style="width:'+(Math.min(v||0,mx)/mx*100).toFixed(1)+'%;background:'+col+'"></i></span><span class="v">'+pct(v)+'</span></div>';}).join('');}
+    return '<div class="tbr" data-tip="'+esc(mTip(g,m))+'"><span class="no '+kind+'">'+((start||0)+i+1)+'</span><span class="nm"><b>'+esc(PN(g.name))+'</b><small>'+esc(PN(ctxOf(g,lvl)))+'</small></span><span class="bar"><i style="width:'+(Math.min(v||0,mx)/mx*100).toFixed(1)+'%;background:'+col+'"></i></span><span class="v">'+pct(v)+'<small>('+lk0(m==='t'?(g.tx?g.tx.t:null):g.a.dem)+')</small></span></div>';}).join('');}
 function tbPair(gs,m,n,lvl){var r=topBottom(gs,m,n);
   return '<div class="tbcols"><div><h4><i style="background:#22a35a"></i>Top '+r.top.length+'</h4>'+tbRows(r.top,'top',m,lvl)+'</div><div><h4><i style="background:#df4b3f"></i>Bottom '+r.bot.length+'</h4>'+tbRows(r.bot,'bot',m,lvl)+'</div></div>';}
 function pillset(id,opts,cur){return '<div class="pills" id="'+id+'" role="group">'+opts.map(function(o){return '<button data-v="'+o[0]+'" aria-pressed="'+(String(o[0])===String(cur))+'">'+o[1]+'</button>';}).join('')+'</div>';}
@@ -867,7 +877,7 @@ function vTopBottom(m){
   var mname=M==='t'?'collected of monthly target':'collection efficiency';
   var h=sechead('Top and bottom · '+esc(scopeName()),null)+'<div class="ctrl">'+pillset('tbM',[['e','Collection efficiency']].concat(anyT?[['t','Collected of target']]:[]),M)+'</div>';
   var lv=['c','d','s','x'].filter(function(l){return !((l==='c'&&(S.circle||S.div||S.sub))||(l==='d'&&(S.div||S.sub))||(l==='s'&&S.sub));});
-  h+='<div class="tbgrid">'+lv.map(function(l){var gs=unitsAt(rows,l);return '<div class="card tbcard"><h3>'+LVN[l][1]+'<small>top and bottom 5 by '+mname+' · '+inr(topBottom(gs,M,5).n)+' ranked</small></h3>'+tbPair(gs,M,5,l)+'</div>';}).join('')+'</div>';
+  h+='<div class="tbgrid">'+lv.map(function(l){var gs=unitsAt(rows,l);return '<div class="card tbcard"><h3>'+LVN[l][1]+'<small>top and bottom 5 by '+mname+' · '+inr(topBottom(gs,M,5).n)+' ranked · in brackets: '+(M==='t'?'target':'demand')+'</small></h3>'+tbPair(gs,M,5,l)+'</div>';}).join('')+'</div>';
   var by=S.tbBy;if(by==='c'&&(S.circle||S.div))by='d';if(S.sub)by=null;
   if(by){
     var groups=group(rows,by==='c'?'c':'d');groups.sort(function(x,y){return (x.d+x.name)<(y.d+y.name)?-1:1;});
@@ -898,7 +908,7 @@ function loadPdfLib(ok,bad){
 function themeRgb(){var v=getComputedStyle(document.body).getPropertyValue('--a').trim(),m;
   if((m=/^#([0-9a-f]{6})$/i.exec(v))){var n=parseInt(m[1],16);return [n>>16,(n>>8)&255,n&255];}
   if((m=/rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(v)))return [+m[1],+m[2],+m[3]];return [47,125,246];}
-function nf(x,d){return x==null||!isFinite(x)?'-':Number(x).toLocaleString('en-IN',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
+function nf(x,d){return x==null||!isFinite(x)?'-':indNum(x,d);}
 function pf(x){return x==null||!isFinite(x)?'-':(x*100).toFixed(1)+'%';}
 function exportPdf(kind,btn,circle){
   var old=btn?btn.innerHTML:'';if(btn){btn.disabled=true;btn.textContent='Preparing PDF...';}
@@ -925,7 +935,7 @@ function buildPdf(kind){
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MONF=['January','February','March','April','May','June','July','August','September','October','November','December'];
   var pp=String(S.r.period).split('-'),asOn=(+pp[2])+' '+MON[+pp[1]-1]+' '+pp[0],monF=MONF[+pp[1]-1]+' '+pp[0];
   var nw=new Date(),made=nw.getDate()+' '+MON[nw.getMonth()]+' '+nw.getFullYear()+', '+('0'+nw.getHours()).slice(-2)+':'+('0'+nw.getMinutes()).slice(-2);
-  var ds=Object.keys(S.r.data),path=[ds.length>1?'Bihar':ds[0]].concat(S.discom!=='ALL'&&ds.length>1?[S.discom]:[]).concat(S.circle?[S.circle+' Circle']:[]).concat(S.div?[S.div]:[]).concat(S.sub?[S.sub]:[]).join(' > ');
+  var ds=Object.keys(S.r.data),path=[ds.length>1?'Bihar':ds[0]].concat(S.discom!=='ALL'&&ds.length>1?[S.discom]:[]).concat(S.circle?[PN(S.circle)+' Circle']:[]).concat(S.div?[PN(S.div)]:[]).concat(S.sub?[PN(S.sub)]:[]).join(' > ');scope=PN(scope);
   var mname={e:'collection efficiency',t:'collected of monthly target'};
   function W(){return doc.internal.pageSize.getWidth();}function H(){return doc.internal.pageSize.getHeight();}function TW(){return W()-2*M;}
   var y=M,portraitNext=false;
@@ -935,70 +945,79 @@ function buildPdf(kind){
     if(doc.getTextWidth(t)>w){while(t.length>1&&doc.getTextWidth(t+'...')>w)t=t.slice(0,-1);t+='...';}return t;}
   function newPage(){doc.addPage('a4','portrait');y=M;}
   function need(h){if(portraitNext){portraitNext=false;newPage();return;}if(y+h>H()-MB)newPage();}
-  function titleBand(){var h=60,w=TW();rgb(PC.band,'f');rgb(PC.bandLine,'d');doc.setLineWidth(1.3);doc.rect(M,y,w,h,'FD');
+  function titleBand(){var h=66,w=TW();rgb(PC.band,'f');rgb(PC.bandLine,'d');doc.setLineWidth(1.3);doc.rect(M,y,w,h,'FD');
     rgb(PC.gold,'d');doc.setLineWidth(2);doc.line(M,y+h+2.5,M+w,y+h+2.5);
-    font('normal',8.5);rgb([45,59,85]);doc.text('Bihar Revenue Collection',M+10,y+13);doc.text('Made on '+made,M+w-10,y+13,{align:'right'});
-    var t=fit('Revenue collection: '+PDF_TITLE[kind],w-20,15,11,'bold');rgb(PC.navy);doc.text(t,M+10,y+33);
-    var st=fit(path+'   ·   Figures as on '+asOn+(tx?'   ·   '+monF+' target, day '+mp.d+' of '+mp.days:''),w-20,9.5,8);rgb(PC.ink);doc.text(st,M+10,y+49);
+    font('normal',9.5);rgb([45,59,85]);doc.text('Bihar Revenue Collection',M+10,y+14);doc.text('Made on '+made,M+w-10,y+14,{align:'right'});
+    var t=fit('Revenue collection: '+PDF_TITLE[kind],w-20,17,12,'bold');rgb(PC.navy);doc.text(t,M+10,y+36);
+    var st=fit(path+'   ·   Figures as on '+asOn+(tx?'   ·   '+monF+' target, day '+mp.d+' of '+mp.days:''),w-20,10.8,8.5);rgb(PC.ink);doc.text(st,M+10,y+55);
     y+=h+16;}
-  function tiles(x,t){var gp=6,w=(TW()-5*gp)/6,h=44;
-    var it=[['Demand (Rs lakh)',nf(x.dem,2),[47,109,181]],['Collection (Rs lakh)',nf(x.col,2),[46,139,87]],['Collection efficiency',pf(x.eff),[192,57,43],(PST[x.band]||[PC.ink])[0]]];
-    it=it.concat(t?[['Monthly target (Rs lakh)',nf(t.t,2),[201,162,39]],['Collected of target',pf(t.ach),[122,101,194]],['Left to collect (Rs lakh)',nf(t.bal,2),[15,159,143]]]
-                  :[['Collection gap (Rs lakh)',nf(x.gap,2),[201,162,39]],['Active consumers',nf(x.act),[122,101,194]],['Paying of billed',pf(x.payp),[15,159,143]]]);
+  function tiles(x,t){var gp=6,w=(TW()-5*gp)/6,h=58;
+    var it=[['Demand (Rs lakh)',nf(x.dem,2),[47,109,181]],['Collection (Rs lakh)',nf(x.col,2),[46,139,87]],['Collection efficiency',pf(x.eff),[192,57,43],(PST[x.band]||[PC.ink])[0],'('+nf(x.col,2)+' of '+nf(x.dem,2)+')']];
+    it=it.concat(t?[['Monthly target (Rs lakh)',nf(t.t,2),[201,162,39]],['Collected of target',pf(t.ach),[122,101,194],null,'('+nf(t.col,2)+' of '+nf(t.t,2)+')'],['Left to collect (Rs lakh)',nf(t.bal,2),[15,159,143]]]
+                  :[['Collection gap (Rs lakh)',nf(x.gap,2),[201,162,39]],['Active consumers',nf(x.act),[122,101,194]],['Paying of billed',pf(x.payp),[15,159,143],null,'('+nf(x.pay)+')']]);
     need(h+14);
     it.forEach(function(k,i){var x0=M+i*(w+gp);doc.setFillColor(255,255,255);rgb(PC.grid,'d');doc.setLineWidth(1);doc.rect(x0,y,w,h,'FD');
       rgb(k[2],'f');doc.rect(x0,y,w,3,'F');
-      var l=fit(k[0],w-12,7.5,6.5);rgb(PC.muted);doc.text(l,x0+6,y+15);
-      var v=fit(k[1],w-12,11.5,8.5,'bold');rgb(k[3]||PC.ink);doc.text(v,x0+6,y+33);});
+      var l=fit(k[0],w-12,8.6,7);rgb(PC.muted);doc.text(l,x0+6,y+16);
+      var v=fit(k[1],w-12,13.5,9.5,'bold');rgb(k[3]||PC.ink);doc.text(v,x0+6,y+36);
+      if(k[4]){var sm=fit(k[4],w-12,8.2,6.5);rgb(PC.muted);doc.text(sm,x0+6,y+50);}});
     y+=h+14;}
-  function heading(t,keep){need(keep||110);var h=20;rgb(PC.band,'f');rgb(PC.bandLine,'d');doc.setLineWidth(1.3);doc.rect(M,y,TW(),h,'FD');rgb(PC.bar,'f');doc.rect(M,y,5,h,'F');
-    var st=fit(t,TW()-24,11,9,'bold');rgb(PC.navy);doc.text(st,M+13,y+13.8);y+=h+9;}
-  function small(t,sub,keep){need(keep||80);var h=18,w=TW(),sw=0;rgb(PC.sub,'f');rgb(PC.subLine,'d');doc.setLineWidth(1.2);doc.rect(M,y,w,h,'FD');
-    var s2=sub?fit(sub,w*0.5,8.5,7.5):'';if(sub)sw=doc.getTextWidth(s2);
-    var st=fit(t,w-sw-30,10,8.5,'bold');rgb(PC.navy);doc.text(st,M+8,y+12.5);
-    if(sub){font('normal',doc.getFontSize());s2=fit(sub,w*0.5,8.5,7.5);rgb(PC.muted);doc.text(s2,M+w-8,y+12.5,{align:'right'});}y+=h+7;}
-  function note(t){font('normal',8.5);var ls=doc.splitTextToSize(t,TW());need(ls.length*11+6);font('normal',8.5);rgb(PC.muted);doc.text(ls,M,y+6);y+=ls.length*11+6;}
+  function heading(t,keep){need(keep||110);var h=23;rgb(PC.band,'f');rgb(PC.bandLine,'d');doc.setLineWidth(1.3);doc.rect(M,y,TW(),h,'FD');rgb(PC.bar,'f');doc.rect(M,y,5,h,'F');
+    var st=fit(t,TW()-24,12.5,10,'bold');rgb(PC.navy);doc.text(st,M+13,y+15.8);y+=h+9;}
+  function small(t,sub,keep){need(keep||80);var h=21,w=TW(),sw=0;rgb(PC.sub,'f');rgb(PC.subLine,'d');doc.setLineWidth(1.2);doc.rect(M,y,w,h,'FD');
+    var s2=sub?fit(sub,w*0.5,9.6,8):'';if(sub)sw=doc.getTextWidth(s2);
+    var st=fit(t,w-sw-30,11.5,9,'bold');rgb(PC.navy);doc.text(st,M+8,y+14.5);
+    if(sub){font('normal',doc.getFontSize());s2=fit(sub,w*0.5,9.6,8);rgb(PC.muted);doc.text(s2,M+w-8,y+14.5,{align:'right'});}y+=h+7;}
+  function note(t){font('normal',9.6);var ls=doc.splitTextToSize(t,TW());need(ls.length*12.5+6);font('normal',9.6);rgb(PC.muted);doc.text(ls,M,y+7);y+=ls.length*12.5+7;}
   function table(opt){var box={},o={theme:'grid',startY:y,margin:{left:M,right:M,top:M,bottom:MB},
-      styles:{font:'times',fontSize:9,cellPadding:{top:3.6,bottom:3.6,left:4,right:4},lineColor:PC.grid,lineWidth:.7,textColor:PC.ink,valign:'middle',overflow:'linebreak'},
-      headStyles:{fillColor:PC.head,textColor:PC.navy,fontStyle:'bold',halign:'center',valign:'middle',lineColor:PC.grid,lineWidth:.7},
-      alternateRowStyles:{fillColor:PC.alt}};
-    Object.keys(opt).forEach(function(k){if(['totalFirst','statusCol','didParseCell','fitCols'].indexOf(k)<0)o[k]=opt[k];});
+      styles:{font:'times',fontSize:10.2,cellPadding:{top:4,bottom:4,left:4.5,right:4.5},lineColor:PC.grid,lineWidth:.7,textColor:PC.ink,valign:'middle',overflow:'linebreak'},
+      headStyles:{fillColor:PC.head,textColor:PC.navy,fontStyle:'bold',halign:'center',valign:'middle',lineColor:PC.grid,lineWidth:.7,fontSize:10},
+      alternateRowStyles:{fillColor:PC.alt},rowPageBreak:'avoid'};
+    Object.keys(opt).forEach(function(k){if(['totalFirst','statusCol','didParseCell','fitCols','pctCols','smallCols','fitAll'].indexOf(k)<0)o[k]=opt[k];});
     o.didParseCell=function(d){if(opt.totalFirst&&d.section==='body'&&d.row.index===0){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=PC.tot;d.cell.styles.textColor=PC.ink;}
       if(opt.statusCol!=null&&d.section==='body'&&d.column.index===opt.statusCol){var c=PST[d.cell.raw];if(c){d.cell.styles.textColor=c[0];d.cell.styles.fillColor=c[1];d.cell.styles.fontStyle='bold';}}
-      if(opt.fitCols&&d.section==='body'&&opt.fitCols[d.column.index]){var cw=opt.fitCols[d.column.index]-8,txt=String(d.cell.raw==null?'':d.cell.raw),st=d.cell.styles.fontStyle||'normal',fs=d.cell.styles.fontSize||9;
-        if(txt.indexOf(' ')<0||txt.length<28){doc.setFont('times',st);doc.setFontSize(fs);while(fs>6.8&&doc.getTextWidth(txt)>cw){fs-=.3;doc.setFontSize(fs);}d.cell.styles.fontSize=fs;}}
+      if(opt.fitCols&&d.section==='body'&&opt.fitCols[d.column.index]){var cw=opt.fitCols[d.column.index]-8,txt=String(d.cell.raw==null?'':d.cell.raw),st=d.cell.styles.fontStyle||'normal',fs=d.cell.styles.fontSize||10.2;
+        if(txt.indexOf(' ')<0||txt.length<28){doc.setFont('times',st);doc.setFontSize(fs);while(fs>7.8&&doc.getTextWidth(txt)>cw){fs-=.3;doc.setFontSize(fs);}d.cell.styles.fontSize=fs;}}
+      if(opt.smallCols&&d.section==='body'&&opt.smallCols[d.column.index]){d.cell.styles.fontSize=9;if(!(opt.totalFirst&&d.row.index===0))d.cell.styles.textColor=PC.muted;}
+      if(opt.pctCols&&d.section==='body'&&opt.pctCols[d.column.index]&&typeof d.cell.raw==='string'&&d.cell.raw.indexOf('\n')>0){d.cell.pct=d.cell.raw.split('\n');}
+      if(opt.fitAll&&d.section==='body'){var cst=(opt.columnStyles||{})[d.column.index],cw2=cst&&typeof cst.cellWidth==='number'?cst.cellWidth-9:0,tx2=String(d.cell.raw==null?'':d.cell.raw);
+        if(cw2&&tx2.indexOf('\n')<0&&tx2.indexOf(' ')<0){var fs2=d.cell.styles.fontSize||10.2;doc.setFont('times',d.cell.styles.fontStyle||'normal');doc.setFontSize(fs2);while(fs2>7.6&&doc.getTextWidth(tx2)>cw2){fs2-=.3;doc.setFontSize(fs2);}d.cell.styles.fontSize=fs2;}}
       if(opt.didParseCell)opt.didParseCell(d);};
-    o.didDrawCell=function(d){var pg=doc.internal.getCurrentPageInfo().pageNumber,b=box[pg]||(box[pg]={x0:1e9,x1:-1e9,y0:1e9,y1:-1e9}),c=d.cell;
+    o.willDrawCell=function(d){if(d.cell.pct){d.cell.pctBold=d.cell.styles.fontStyle==='bold';d.cell.pctCol=d.cell.styles.textColor;d.cell.text=[];}};
+    o.didDrawCell=function(d){if(d.cell.pct){var c=d.cell,cx=c.x+c.width/2,cy=c.y+c.height/2;font(c.pctBold?'bold':'normal',10.2);var tc=c.pctCol||PC.ink;doc.setTextColor(tc[0]||0,tc[1]||0,tc[2]||0);doc.text(c.pct[0],cx,cy-1.6,{align:'center'});
+        font('normal',8.4);rgb(PC.muted);doc.text(c.pct[1],cx,cy+8.6,{align:'center'});}
+      var pg=doc.internal.getCurrentPageInfo().pageNumber,b=box[pg]||(box[pg]={x0:1e9,x1:-1e9,y0:1e9,y1:-1e9}),c=d.cell;
       b.x0=Math.min(b.x0,c.x);b.x1=Math.max(b.x1,c.x+c.width);b.y0=Math.min(b.y0,c.y);b.y1=Math.max(b.y1,c.y+c.height);};
     doc.autoTable(o);var cur=doc.internal.getCurrentPageInfo().pageNumber;
     Object.keys(box).forEach(function(pg){var b=box[pg];doc.setPage(+pg);rgb(PC.outer,'d');doc.setLineWidth(1.2);doc.rect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);});
     doc.setPage(cur);y=doc.lastAutoTable.finalY+14;}
   function ranked(gs){return gs.filter(function(g){return mElig(g,metric);}).length;}
+  function pb(pc,base){return pc==null||!isFinite(pc)?'-':pf(pc)+'\n('+nf(base,2)+')';}
   /* top 5 and bottom 5 of one level, as two short full-width tables */
   function tbBlock(gs,lvl,n){var r=topBottom(gs,metric,n);
     if(!r.n){note('No '+LVN[lvl][1].toLowerCase()+' large enough to rank.');return;}
-    var mcol=metric==='t'?4:3,w=TW(),cs={0:{cellWidth:24,halign:'center'},1:{cellWidth:w*0.26,fontStyle:'bold'},2:{textColor:PC.muted},3:{cellWidth:64,halign:'center'},4:{cellWidth:64,halign:'center'},5:{cellWidth:86,halign:'center'}};
+    var mcol=metric==='t'?4:3,w=TW(),cs={0:{cellWidth:24,halign:'center'},1:{cellWidth:w*0.27,fontStyle:'bold'},2:{textColor:PC.muted},3:{cellWidth:74,halign:'center'},4:{cellWidth:74,halign:'center'},5:{cellWidth:82,halign:'center'}};
     [[r.top,'Top '+r.top.length,PC.top,PC.topT],[r.bot,'Bottom '+r.bot.length,PC.bot,PC.botT]].forEach(function(x){if(!x[0].length)return;
-      need(48+x[0].length*19);
-      table({head:[[{content:x[1]+' by '+mname[metric],colSpan:6,styles:{halign:'left',fillColor:x[2],textColor:x[3],fontSize:9.5}}],['#',LVN[lvl][0],'Part of','Efficiency','Of target','Collection (Rs lakh)']],
-        body:x[0].map(function(g,i){return [i+1,g.name,ctxOf(g,lvl),pf(g.a.eff),g.tx?pf(g.tx.ach):'-',nf(g.a.col,2)];}),columnStyles:cs,fitCols:{1:w*0.26},
+      need(56+x[0].length*28);
+      table({head:[[{content:x[1]+' by '+mname[metric],colSpan:6,styles:{halign:'left',fillColor:x[2],textColor:x[3],fontSize:10.5}}],['#',LVN[lvl][0],'Part of','Efficiency\n(demand)','Of target\n(target)','Collection (Rs lakh)']],
+        body:x[0].map(function(g,i){return [i+1,PN(g.name),PN(ctxOf(g,lvl)),pb(g.a.eff,g.a.dem),g.tx?pb(g.tx.ach,g.tx.t):'-',nf(g.a.col,2)];}),columnStyles:cs,fitCols:{1:w*0.27},pctCols:{3:1,4:1},smallCols:{2:1},
         didParseCell:function(d){if(d.section==='body'&&d.column.index===mcol)d.cell.styles.fontStyle='bold';}});});}
   /* top and bottom N inside one circle or division, as one table */
   function groupTable(gs,lvl,n){var r=topBottom(gs,metric,n);if(!r.n){note('No '+LVN[lvl][1].toLowerCase()+' large enough to rank.');return;}
-    var body=[];r.top.forEach(function(u,i){body.push(['Top',i+1,u.name,ctxOf(u,lvl),pf(u.a.eff),u.tx?pf(u.tx.ach):'-',nf(u.a.col,2)]);});
-    r.bot.forEach(function(u,i){body.push(['Bottom',i+1,u.name,ctxOf(u,lvl),pf(u.a.eff),u.tx?pf(u.tx.ach):'-',nf(u.a.col,2)]);});
-    var mcol=metric==='t'?5:4;need(30+body.length*19);
-    table({head:[['','#',LVN[lvl][0],'Part of','Efficiency','Of target','Collection (Rs lakh)']],body:body,
-      fitCols:{2:TW()*0.24},columnStyles:{0:{cellWidth:46,fontStyle:'bold',halign:'center'},1:{cellWidth:22,halign:'center'},2:{cellWidth:TW()*0.24,fontStyle:'bold'},3:{textColor:PC.muted},4:{cellWidth:60,halign:'center'},5:{cellWidth:60,halign:'center'},6:{cellWidth:80,halign:'center'}},
+    var body=[];r.top.forEach(function(u,i){body.push(['Top',i+1,PN(u.name),PN(ctxOf(u,lvl)),pb(u.a.eff,u.a.dem),u.tx?pb(u.tx.ach,u.tx.t):'-',nf(u.a.col,2)]);});
+    r.bot.forEach(function(u,i){body.push(['Bottom',i+1,PN(u.name),PN(ctxOf(u,lvl)),pb(u.a.eff,u.a.dem),u.tx?pb(u.tx.ach,u.tx.t):'-',nf(u.a.col,2)]);});
+    var mcol=metric==='t'?5:4;need(36+body.length*28);
+    table({head:[['','#',LVN[lvl][0],'Part of','Efficiency\n(demand)','Of target\n(target)','Collection (Rs lakh)']],body:body,
+      fitCols:{2:TW()*0.24},pctCols:{4:1,5:1},smallCols:{3:1},columnStyles:{0:{cellWidth:46,fontStyle:'bold',halign:'center'},1:{cellWidth:22,halign:'center'},2:{cellWidth:TW()*0.24,fontStyle:'bold'},3:{textColor:PC.muted},4:{cellWidth:72,halign:'center'},5:{cellWidth:72,halign:'center'},6:{cellWidth:76,halign:'center'}},
       didParseCell:function(d){if(d.section!=='body')return;if(d.column.index===0){var t=d.cell.raw==='Top';d.cell.styles.textColor=t?PC.topT:PC.botT;d.cell.styles.fillColor=t?PC.top:PC.bot;}
         if(d.column.index===mcol)d.cell.styles.fontStyle='bold';}});}
   /* portrait table for a circle's divisions or sub divisions */
-  function compactTable(gs,lvl,parLabel,parOf,totA,totT){var head=[LVN[lvl][0]].concat(parLabel?[parLabel]:[]).concat(['Active consumers','Demand','Collection','Efficiency','Target','Of target','Status']);
-    var row=function(nm,par,x,t){return [nm].concat(parLabel?[par]:[]).concat([nf(x.act),nf(x.dem,2),nf(x.col,2),pf(x.eff),t?nf(t.t,2):'Not fixed',t?pf(t.ach):'-',x.band]);};
-    var body=[row('TOTAL','',totA,totT)].concat(gs.map(function(g){return row(g.name,parOf?parOf(g):'',g.a,g.tx);}));
-    var w0=parLabel?104:124,w1=78,cs={0:{fontStyle:'bold',cellWidth:w0}},k0=parLabel?2:1,sc=head.length-1;if(parLabel)cs[1]={cellWidth:w1,textColor:PC.muted};
-    for(var i=k0;i<sc;i++)cs[i]={halign:'center'};cs[sc]={halign:'center',cellWidth:58};
-    var fc={0:w0};if(parLabel)fc[1]=w1;need(60);table({head:[head],body:body,totalFirst:true,statusCol:sc,columnStyles:cs,fitCols:fc});}
+  function compactTable(gs,lvl,parLabel,parOf,totA,totT){var head=[LVN[lvl][0]].concat(parLabel?[parLabel]:[]).concat(['Demand','Collection','Efficiency','Target','Of target','Status']);
+    var row=function(nm,par,x,t){return [nm].concat(parLabel?[par]:[]).concat([nf(x.dem,2),nf(x.col,2),pf(x.eff),t?nf(t.t,2):'Not fixed',t?pf(t.ach):'-',x.band]);};
+    var body=[row('Total','',totA,totT)].concat(gs.map(function(g){return row(PN(g.name),parOf?(parLabel==='DISCOM'?parOf(g):PN(parOf(g))):'',g.a,g.tx);}));
+    var tw=TW(),num=[64,64,54,70,54],w1=parLabel?80:0,w0=tw-w1-num.reduce(function(a2,b2){return a2+b2;},0)-62,cs={0:{fontStyle:'bold',cellWidth:w0}},k0=parLabel?2:1,sc=head.length-1;
+    if(parLabel)cs[1]={cellWidth:w1,textColor:PC.muted};num.forEach(function(wd,i){cs[k0+i]={halign:'center',cellWidth:wd};});cs[sc]={halign:'center',cellWidth:62};
+    var fc={0:w0};if(parLabel)fc[1]=w1;need(60);table({head:[head],body:body,totalFirst:true,statusCol:sc,columnStyles:cs,fitCols:fc,fitAll:true,smallCols:parLabel?{1:1}:null,headStyles:Object.assign({},{fillColor:PC.head,textColor:PC.navy,fontStyle:'bold',halign:'center',valign:'middle',lineColor:PC.grid,lineWidth:.7,fontSize:9.4})});}
   var order=function(x,y2){var kx=[x.d,x.circle,x.div||'',x.sub||'',x.name].join('|'),ky=[y2.d,y2.circle,y2.div||'',y2.sub||'',y2.name].join('|');return kx<ky?-1:kx>ky?1:0;};
   var byEff=function(x,y2){return (y2.a.eff==null?-9:y2.a.eff)-(x.a.eff==null?-9:x.a.eff);};
   /* the full table for a level, on landscape pages so every column has room */
@@ -1006,40 +1025,40 @@ function buildPdf(kind){
     doc.addPage('a4','landscape');y=M;var ap=doc.addPage;doc.addPage=function(){return ap.call(doc,'a4','landscape');};
     try{heading(LVN[lvl][0]+'-wise figures  ·  '+gs.length+' '+LVN[lvl][1].toLowerCase()+'  ·  amounts in Rs lakh',40);
       if(tx)note('Target is the '+monF+' collection target. A target given for a Division is shared among its Sections by active consumers; Sub Division, Division and Circle targets are the sums of their Sections.');
-      var body=[['','TOTAL','',nf(a.act),nf(a.dem,2),nf(a.col,2),pf(a.eff),tx?nf(tx.t,2):'-',tx?nf(tx.pc):'-',tx?pf(tx.ach):'-',tx?nf(tx.bal,2):'-',a.band]]
-        .concat(gs.map(function(g,i){var t=g.tx;return [i+1,g.name,lvl==='c'?g.d:ctxOf(g,lvl),nf(g.a.act),nf(g.a.dem,2),nf(g.a.col,2),pf(g.a.eff),t?nf(t.t,2):'Not fixed',t?nf(t.pc):'-',t?pf(t.ach):'-',t?nf(t.bal,2):'-',g.a.band];}));
-      var cs={0:{cellWidth:30,halign:'center'},1:{cellWidth:124,fontStyle:'bold'},2:{cellWidth:150,textColor:PC.muted},11:{cellWidth:64,halign:'center'}};
-      for(var i=3;i<11;i++)cs[i]={halign:'center'};
+      var body=[['','Total','',nf(a.act),nf(a.dem,2),nf(a.col,2),pf(a.eff),tx?nf(tx.t,2):'-',tx?nf(tx.pc):'-',tx?pf(tx.ach):'-',tx?nf(tx.bal,2):'-',a.band]]
+        .concat(gs.map(function(g,i){var t=g.tx;return [i+1,PN(g.name),lvl==='c'?g.d:PN(ctxOf(g,lvl)),nf(g.a.act),nf(g.a.dem,2),nf(g.a.col,2),pf(g.a.eff),t?nf(t.t,2):'Not fixed',t?nf(t.pc):'-',t?pf(t.ach):'-',t?nf(t.bal,2):'-',g.a.band];}));
+      var cs={0:{cellWidth:32,halign:'center'},1:{cellWidth:124,fontStyle:'bold'},2:{cellWidth:104,textColor:PC.muted},11:{cellWidth:60,halign:'center'}},nw=[58,58,60,54,62,52,50,56];
+      for(var i=3;i<11;i++)cs[i]={halign:'center',cellWidth:nw[i-3]};
       table({head:[['No.',LVN[lvl][0],'Part of','Active consumers','Demand','Collection','Efficiency','Target','Target per consumer (Rs)','Of target','Left to collect','Status']],
-        body:body,totalFirst:true,statusCol:11,columnStyles:cs,fitCols:{1:124}});
+        body:body,totalFirst:true,statusCol:11,columnStyles:cs,fitCols:{1:124},fitAll:true,smallCols:{2:1},headStyles:{fillColor:PC.head,textColor:PC.navy,fontStyle:'bold',halign:'center',valign:'middle',lineColor:PC.grid,lineWidth:.7,fontSize:9.2}});
     }finally{doc.addPage=ap;}
     portraitNext=true;}
   function withinGroups(sub){if(S.sub)return;var by=(S.circle||S.div)?'d':(S.tbBy||'c');
     var groups=group(rows,by==='c'?'c':'d').sort(order);
-    heading(LVN[sub][1]+': top and bottom '+S.tbN+' within each '+(by==='c'?'circle':'division')+' by '+mname[metric]);
+    heading(LVN[sub][1]+': top and bottom '+S.tbN+' within each '+(by==='c'?'circle':'division')+' by '+mname[metric],270);
     note('Units with fewer than '+nf(rules().minRankConsumers)+' active consumers or no demand are not ranked.');
     groups.forEach(function(g){var gs=unitsAt(g.rows,sub),gt=tgtOf(g.rows);
-      small(g.name+(by==='c'?' Circle':' Division'),(by==='c'?g.d:g.circle+' Circle')+'  ·  efficiency '+pf(g.a.eff)+(gt?'  ·  '+pf(gt.ach)+' of target':''),58+Math.min(2*S.tbN,ranked(gs))*19);
+      small(PN(g.name)+(by==='c'?' Circle':' Division'),(by==='c'?g.d:PN(g.circle)+' Circle')+'  ·  efficiency '+pf(g.a.eff)+(gt?'  ·  '+pf(gt.ach)+' of target':''),66+Math.min(2*S.tbN,ranked(gs))*28);
       groupTable(gs,sub,S.tbN);});}
-  function circlePart(g){heading(g.name+' Circle  ·  '+g.d+(g.rank?'  ·  rank '+g.rank+' by collection efficiency':''),200);tiles(g.a,g.tx);
+  function circlePart(g){heading(PN(g.name)+' Circle  ·  '+g.d+(g.rank?'  ·  rank '+g.rank+' by collection efficiency':''),200);tiles(g.a,g.tx);
     var dv=unitsAt(g.rows,'d').sort(byEff),sb=unitsAt(g.rows,'s').sort(function(x,y2){return x.div===y2.div?byEff(x,y2):(x.div<y2.div?-1:1);});
     small('Divisions','amounts in Rs lakh',62+Math.min(dv.length,6)*19);compactTable(dv,'d',null,null,g.a,g.tx);
     small('Sub Divisions','amounts in Rs lakh',80);compactTable(sb,'s','Division',function(u){return u.div;},g.a,g.tx);
-    var xs=unitsAt(g.rows,'x');small('Sections: top and bottom 5 by '+mname[metric],ranked(xs)+' ranked',58+Math.min(10,ranked(xs))*19);groupTable(xs,'x',5);}
+    var xs=unitsAt(g.rows,'x');small('Sections: top and bottom 5 by '+mname[metric],ranked(xs)+' ranked',66+Math.min(10,ranked(xs))*28);groupTable(xs,'x',5);}
   /* ---- build ---- */
   titleBand();tiles(a,tx);
   var lv=['c','d','s','x'].filter(function(l){return !((l==='c'&&(S.circle||S.div||S.sub))||(l==='d'&&(S.div||S.sub))||(l==='s'&&S.sub));});
   if(kind==='cr'){var cs=unitsAt(rows,'c');
     if(cs.length>1){heading('Circles ranked by collection efficiency  ·  amounts in Rs lakh');compactTable(cs.slice().sort(byEff),'c','DISCOM',function(u){return u.d;},a,tx);}
     cs.sort(order).forEach(function(g,i){if(i>0||cs.length>1)newPage();circlePart(g);});}
-  else if(kind==='tb'){lv.forEach(function(l){var gs=unitsAt(rows,l);heading(LVN[l][1]+': top and bottom 5 by '+mname[metric]+'  ·  '+ranked(gs)+' ranked');tbBlock(gs,l,5);});
+  else if(kind==='tb'){lv.forEach(function(l){var gs=unitsAt(rows,l);heading(LVN[l][1]+': top and bottom 5 by '+mname[metric]+'  ·  '+ranked(gs)+' ranked',245);tbBlock(gs,l,5);});
     if(lv.indexOf('s')>=0)withinGroups('s');withinGroups('x');}
-  else{var gs0=unitsAt(rows,kind);heading(LVN[kind][1]+': top and bottom 5 by '+mname[metric]+'  ·  '+ranked(gs0)+' ranked');tbBlock(gs0,kind,5);
+  else{var gs0=unitsAt(rows,kind);heading(LVN[kind][1]+': top and bottom 5 by '+mname[metric]+'  ·  '+ranked(gs0)+' ranked',245);tbBlock(gs0,kind,5);
     if(kind==='s'||kind==='x')withinGroups(kind);fullTable(kind);}
   var n=doc.internal.getNumberOfPages();
   for(var p=1;p<=n;p++){doc.setPage(p);var w=W(),h=H();rgb(PC.subLine,'d');doc.setLineWidth(.6);doc.line(M,h-30,w-M,h-30);
-    var ft=fit('Revenue collection: '+PDF_TITLE[kind]+'  ·  '+path+'  ·  figures as on '+asOn,w-2*M-80,8,7);rgb(PC.muted);doc.text(ft,M,h-18);
-    font('normal',8);doc.text('Page '+p+' of '+n,w-M,h-18,{align:'right'});}
+    var ft=fit('Revenue collection: '+PDF_TITLE[kind]+'  ·  '+path+'  ·  figures as on '+asOn,w-2*M-80,9,7.5);rgb(PC.muted);doc.text(ft,M,h-18);
+    font('normal',9);doc.text('Page '+p+' of '+n,w-M,h-18,{align:'right'});}
   var fname='Revenue_'+PDF_TITLE[kind].replace(/[^A-Za-z]+/g,'_')+'_'+path.replace(/ > /g,'_').replace(/[^A-Za-z0-9_]+/g,'')+'_'+asOn.replace(/ /g,'-')+'.pdf';
   var url=null;try{url=doc.output('bloburl');}catch(e){}
   try{doc.save(fname);}catch(e){if(url)window.open(url,'_blank');}
@@ -1059,28 +1078,28 @@ function presList(){var gs=unitsAt(allRows(),'c');gs.sort(function(x,y){return x
 function presMetric(rows){return (S.tbM==='t'&&tgtOf(rows))?'t':'e';}
 function presTiles(x,t){var mp=monthPassed(),left=Math.max(1,mp.days-mp.d);
   var it=[['Demand','₹ '+crN(x.dem)+'<small>Cr</small>',lk(x.dem),'k-sky'],['Collection','₹ '+crN(x.col)+'<small>Cr</small>',lk(x.col),'k-mint'],
-    ['Collection efficiency',pct(x.eff),x.band,'k-lilac']].concat(t?[
+    ['Collection efficiency',pct(x.eff),lk(x.col)+' of '+lk(x.dem),'k-lilac']].concat(t?[
     ['Monthly target','₹ '+crN(t.t)+'<small>Cr</small>','₹ '+inr(t.pc)+' per consumer','k-sun'],
-    ['Collected of target',pct(t.ach),'Day '+mp.d+' of '+mp.days+' ('+pct(mp.f,0)+' of the month)','k-peach'],
+    ['Collected of target',pct(t.ach),lk(t.col)+' of '+lk(t.t)+' · day '+mp.d+' of '+mp.days,'k-peach'],
     ['Left to collect','₹ '+crN(t.bal)+'<small>Cr</small>',lk(t.bal/left)+' a day for '+left+' days','k-rose']]:[
     ['Collection gap','₹ '+crN(x.gap)+'<small>Cr</small>',lk(x.gap),'k-sun'],['Active consumers',inr(x.act),x.tb==null?'':inr(x.tb)+' billed','k-peach'],
-    ['Paying of billed',pct(x.payp),x.pay==null?'':inr(x.pay)+' paid','k-rose']]);
+    ['Paying of billed',pct(x.payp),x.pay==null?'':inr(x.pay)+' of '+inr(x.tb)+' billed','k-rose']]);
   return '<div class="ptiles">'+it.map(function(k){return '<div class="stat '+k[3]+'"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="s">'+esc(k[2])+'</div></div>';}).join('')+'</div>';}
 function presBar(v,mx,colour){var w=Math.max(0,Math.min(1,(v||0)/mx))*100;return '<span class="trk"><i style="width:'+w.toFixed(1)+'%;background:'+colour+'"></i></span>';}
 function presAll(label){var rows=allRows(),x=agg(rows),t=tgtOf(rows),gs=P.list.slice(1);
   var rk=gs.map(function(g,i){return {g:g,i:i+1};}).sort(function(p1,p2){return (p2.g.a.eff==null?-9:p2.g.a.eff)-(p1.g.a.eff==null?-9:p1.g.a.eff);});
   var h='<div class="phd"><h2>'+esc(label)+'</h2><span class="why">'+gs.length+' circles  ·  tap a circle to open it</span></div>'+presTiles(x,t);
-  h+='<div class="card" style="margin-top:14px"><h3>Circles ranked by collection efficiency<small>bars: collection efficiency'+(t?' and collected of monthly target':'')+'</small></h3><div class="prank">'+
-    rk.map(function(o,r){var g=o.g;return '<button class="prow" data-i="'+o.i+'"><span class="no">'+(r+1)+'</span><span class="nm"><b>'+esc(g.name)+'</b><small>'+esc(g.d)+'  ·  '+lk(g.a.col)+'</small></span>'+
-      '<span class="pm"><span>Efficiency</span><b>'+pct(g.a.eff)+'</b>'+presBar(g.a.eff,1.5,bvar(g.a.band))+'</span>'+
-      '<span class="pm t2"><span>Of target</span><b>'+(g.tx?pct(g.tx.ach):'-')+'</b>'+presBar(g.tx?g.tx.ach:0,1,'linear-gradient(90deg,var(--a),var(--a2))')+'</span></button>';}).join('')+'</div></div>';
+  h+='<div class="card" style="margin-top:14px"><h3>Circles ranked by collection efficiency<small>in brackets: demand'+(t?' and target':'')+'</small></h3><div class="prank">'+
+    rk.map(function(o,r){var g=o.g;return '<button class="prow" data-i="'+o.i+'"><span class="no">'+(r+1)+'</span><span class="nm"><b>'+esc(PN(g.name))+'</b><small>'+esc(g.d)+'  ·  '+lk(g.a.col)+' collected</small></span>'+
+      '<span class="pm"><span>Efficiency</span><b>'+pct(g.a.eff)+'<small>('+lk0(g.a.dem)+')</small></b>'+presBar(g.a.eff,1.5,bvar(g.a.band))+'</span>'+
+      '<span class="pm t2"><span>Of target</span><b>'+(g.tx?pct(g.tx.ach)+'<small>('+lk0(g.tx.t)+')</small>':'-')+'</b>'+presBar(g.tx?g.tx.ach:0,1,'linear-gradient(90deg,var(--a),var(--a2))')+'</span></button>';}).join('')+'</div></div>';
   return h;}
 function presCircle(g){var rows=g.rows,M2=presMetric(rows),t=g.tx,nEl=P.list.slice(1).filter(function(u){return u.a.elig;}).length;
   var dv=unitsAt(rows,'d').sort(function(p1,p2){return (p2.a.eff==null?-9:p2.a.eff)-(p1.a.eff==null?-9:p1.a.eff);});
   var sb=unitsAt(rows,'s').sort(function(p1,p2){return p1.div===p2.div?((p2.a.eff==null?-9:p2.a.eff)-(p1.a.eff==null?-9:p1.a.eff)):(p1.div<p2.div?-1:1);});
-  var h='<div class="phd"><h2>'+esc(g.name)+' Circle</h2><span class="dtag"><i style="background:'+(DCOL[g.d]||'var(--a)')+'"></i>'+esc(g.d)+'</span>'+badge(g.a.band)+
+  var h='<div class="phd"><h2>'+esc(PN(g.name))+' Circle</h2><span class="dtag"><i style="background:'+(DCOL[g.d]||'var(--a)')+'"></i>'+esc(g.d)+'</span>'+badge(g.a.band)+
     (g.rank?'<span class="why">Rank '+g.rank+' of '+nEl+' circles by collection efficiency</span>':'')+'</div>'+presTiles(g.a,t);
-  function trow(cls,name,par,x,tt){return '<tr class="'+cls+'"><td>'+esc(name)+'</td>'+(par!=null?'<td class="sub2">'+esc(par)+'</td>':'')+'<td class="n">'+inr(x.act)+'</td><td class="n">'+lk(x.dem)+'</td><td class="n">'+lk(x.col)+'</td><td class="n"><b>'+pct(x.eff)+'</b></td>'+
+  function trow(cls,name,par,x,tt){return '<tr class="'+cls+'"><td>'+esc(PN(name))+'</td>'+(par!=null?'<td class="sub2">'+esc(PN(par))+'</td>':'')+'<td class="n">'+inr(x.act)+'</td><td class="n">'+lk(x.dem)+'</td><td class="n">'+lk(x.col)+'</td><td class="n"><b>'+pct(x.eff)+'</b></td>'+
     '<td class="n">'+(tt?lk(tt.t):'Not fixed')+'</td><td class="n">'+(tt?pct(tt.ach):'-')+'</td><td>'+chip(x.band)+'</td></tr>';}
   function tbl(list,lvl,par){return '<div class="tblwrap"><table class="tbl"><thead><tr><th>'+LVN[lvl][0]+'</th>'+(par?'<th>Division</th>':'')+'<th class="n">Active consumers</th><th class="n">Demand</th><th class="n">Collection</th><th class="n">Efficiency</th><th class="n">Target</th><th class="n">Of target</th><th>Status</th></tr></thead><tbody>'+
     trow('tot','Total',par?'':null,g.a,t)+list.map(function(u){return trow('',u.name,par?u.div:null,u.a,u.tx);}).join('')+'</tbody></table></div>';}
@@ -1089,11 +1108,11 @@ function presCircle(g){var rows=g.rows,M2=presMetric(rows),t=g.tx,nEl=P.list.sli
   h+='<div class="card" style="margin-top:14px"><h3>Sub Divisions<small>'+sb.length+'  ·  by division, best first</small></h3>'+tbl(sb,'s',true)+'</div>';
   return h;}
 function presDraw(){var g=P.list[P.i],n=P.list.length,label=presScope();
-  $('pTitle').textContent=g?g.name+' Circle':label+' circles';
+  $('pTitle').textContent=g?PN(g.name)+' Circle':label+' circles';
   $('pSub').textContent='As on '+dmy(S.r.period)+(g?'  ·  '+g.d:'');
   $('pCnt').textContent=P.i===0?'Overview':P.i+' of '+(n-1);
   var opt='<option value="0">'+esc(label)+' overview</option>',ds=[];P.list.slice(1).forEach(function(u){if(ds.indexOf(u.d)<0)ds.push(u.d);});
-  ds.forEach(function(d){opt+='<optgroup label="'+esc(d)+'">';P.list.forEach(function(u,i){if(u&&u.d===d)opt+='<option value="'+i+'">'+esc(u.name)+'</option>';});opt+='</optgroup>';});
+  ds.forEach(function(d){opt+='<optgroup label="'+esc(d)+'">';P.list.forEach(function(u,i){if(u&&u.d===d)opt+='<option value="'+i+'">'+esc(PN(u.name))+'</option>';});opt+='</optgroup>';});
   $('pSel').innerHTML=opt;$('pSel').value=String(P.i);
   $('pPdf').innerHTML='<span>PDF of '+(g?'this circle':'all circles')+'</span>';
   var m=$('pMain');m.innerHTML=g?presCircle(g):presAll(label);
