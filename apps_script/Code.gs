@@ -10,6 +10,8 @@
  *            list, targets and name aliases (from the Config_ tabs).
  *
  * Version 1.6: works with the desktop app (v1.5) and the browser upload page.
+ * Version 1.7: monthly collection targets from the Monthly_Targets tab, given per Section or per
+ *              Division. Uploads never change this tab. The dashboard works out each Section's share.
  * Passwords are never in this file. They are stored only as salted
  * SHA-256 hashes in Script Properties (menu: Revenue Dashboard > Set upload password).
  */
@@ -45,7 +47,11 @@ var TEXT_COLS = { sections: 5, channels: 4, targets: 3, summary: 2 };   // leadi
 var LOG_TAB = 'Upload_Log';
 var LOG_HEAD = ['Time', 'Result', 'DISCOM', 'Period', 'Sections', 'Demand (Rs Lakh)', 'Collection (Rs Lakh)', 'Message', 'App Version', 'Files'];
 var STAGE = '~stage~', OLD = '~old~';
-var CONFIG_VERSION = '1.6';
+var CONFIG_VERSION = '1.7';
+// Monthly collection targets (Rs Lakh). Level = Section (target given per section) or Division (shared on the page
+// among the division's sections by active consumers). Edited by hand; uploads never write here.
+var MT_TAB = 'Monthly_Targets';
+var MT_HEAD = ['DISCOM', 'Month (YYYY-MM)', 'Level', 'Circle', 'Division', 'Sub Division', 'Section', 'Target (Rs Lakh)', 'From file'];
 // Settings tabs read by the browser upload page (created by menu: Revenue Dashboard > Create settings tabs)
 var CFG = {
   settings: { name: 'Config_Settings', head: ['Setting', 'Value', 'Meaning'] },
@@ -459,7 +465,7 @@ function getDashboard(period, code) {
     var common = dates.filter(function (x) { return all[x] === meta.discoms.length; });
     period = common.length ? common[common.length - 1] : dates[dates.length - 1];
   }
-  var data = {};
+  var data = {}, mt = readMonthlyTargets_(ss, period.slice(0, 7));
   meta.discoms.forEach(function (d) {
     if (meta.periods[d].indexOf(period) < 0) return;
     var key = 'data_' + ver + '_' + d + '_' + period;
@@ -472,10 +478,39 @@ function getDashboard(period, code) {
       };
       cachePut_(cache, key, block);
     }
+    // monthly targets are read fresh (small tab, edited by hand); old division targets are the fallback
+    var own = mt[d] || [];
+    block.mt = own.length ? own : (block.targets || []).map(function (x) { return ['Division', x[0], x[1], '', '', x[2]]; });
+    block.mtMonth = period.slice(0, 7);
     data[d] = block;
   });
   var rules = JSON.parse(props.getProperty('RULES') || '{"excellent":1,"good":0.75,"average":0.5,"minRankConsumers":1000,"counterSources":["COUNTER"]}');
   return { period: period, dates: dates, meta: meta, data: data, cols: SECTION_COLS, rules: rules };
+}
+
+/** Monthly_Targets rows of one month: {DISCOM: [[level, circle, division, sub, section, target]]} */
+function readMonthlyTargets_(ss, month) {
+  var out = {}, sh = ss.getSheetByName(MT_TAB);
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues().forEach(function (r) {
+    var m = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM') : String(r[1]).trim();
+    var t = Number(r[7]);
+    if (m !== month || r[7] === '' || !isFinite(t)) return;
+    var d = String(r[0]).trim().toUpperCase(), lv = /^sec/i.test(String(r[2])) ? 'Section' : 'Division';
+    function up(x) { return String(x == null ? '' : x).trim().toUpperCase(); }
+    (out[d] = out[d] || []).push([lv, up(r[3]), up(r[4]), up(r[5]), up(r[6]), t]);
+  });
+  return out;
+}
+
+function ensureTargetsTab_(ss) {
+  ss = ss || SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (ss.getSheetByName(MT_TAB)) return false;
+  var sh = ss.insertSheet(MT_TAB);
+  sh.getRange(1, 1, 1, MT_HEAD.length).setValues([MT_HEAD]).setFontWeight('bold');
+  sh.getRange(2, 2, 2000, 1).setNumberFormat('@');
+  sh.setFrozenRows(1);
+  return true;
 }
 
 function readColumn_(ss, name) {
@@ -578,6 +613,7 @@ function learnMaster_(p) {
 
 function createSettingsTabs() {
   var made = ensureConfigTabs_();
+  if (ensureTargetsTab_()) made.push(MT_TAB);
   var t = made.length ? 'Created: ' + made.join(', ') + '.' : 'All settings tabs are already there.';
   try { SpreadsheetApp.getUi().alert(t); } catch (e) { Logger.log(t); }
 }

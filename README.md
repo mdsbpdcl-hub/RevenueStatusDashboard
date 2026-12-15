@@ -18,7 +18,7 @@ Page: **https://mdsbpdcl-hub.github.io/revenuestatusdashboard/** (after GitHub P
 | `js/engine.js` | Reading, checks, figures, Excel report and upload data. A line-by-line port of the desktop app's rules, with no libraries |
 | `config/column_mapping.ini` | Heading names accepted for each field (same file as the desktop app) |
 | `config/app-config.json` | Link of the dashboard web app (ends with `/exec`) |
-| `apps_script/` | Dashboard web app, **version 1.6**. `Code.gs` is the only changed file; deploy it in place of v1.5 |
+| `apps_script/` | Dashboard web app, **version 1.7** (`Code.gs` and `Dashboard.html`): v1.6 added the settings feed for this page, v1.7 adds monthly targets down to section level (Targets view) |
 | `docs/SETUP.md` | One-time setup |
 | `tests/` | Comparison tests against the desktop app, and a browser test against a stand-in of the web app |
 

@@ -32,3 +32,18 @@ Open the page. The line under the buttons should say **Settings ready** with the
 - Browsers: current Chrome, Edge, Firefox or Safari (they read `.xlsx` files without any add-on). Old `.xls` files are refused, as in the desktop app: save them as `.xlsx`.
 - If the settings cannot be read (no internet, web app not yet on v1.6), the Excel report can still be made with the built-in settings, but the update button stays off.
 - The password and the dashboard access codes are still set from the data file's menu (**Revenue Dashboard > Set upload password**).
+
+## Monthly targets (dashboard v1.7)
+
+The dashboard reads collection targets from the tab **Monthly_Targets** (made by the menu item above if it is missing). One row per target:
+
+| DISCOM | Month (YYYY-MM) | Level | Circle | Division | Sub Division | Section | Target (Rs Lakh) | From file |
+|---|---|---|---|---|---|---|---|---|
+| SBPDCL | 2026-12 | Division | PESU(W) | NEW CAPITAL | | | 1500 | SB Dec-26 file |
+| NBPDCL | 2026-12 | Section | BEGUSARAI | BARAUNI | BACHHWARA | BACHHWARA | 158.72 | NB Nov/Dec-26 file |
+
+- **Level = Section**: the target is used for that section as it is.
+- **Level = Division**: the target is shared among the division's sections in proportion to their active consumers in the report being viewed, so every section of the division gets the same target per consumer.
+- Sub Division, Division, Circle and DISCOM targets are the sums of their sections. Collected-of-target uses the collection of the sections that carry a target.
+- Names must be written the way the dashboard shows them. Uploads never change this tab. Edit it any time; the dashboard reads it on the next refresh.
+- The older division targets sent by the desktop app are still used for a month that has no row here.

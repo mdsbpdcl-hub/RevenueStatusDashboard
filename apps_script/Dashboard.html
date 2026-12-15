@@ -204,6 +204,24 @@ button.chip[aria-pressed="true"]{border-color:var(--sc)}
 .tile .tbar{height:6px;border-radius:999px;background:var(--track);margin-top:9px;position:relative;overflow:hidden}
 .ringc{transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)}
 .empty{color:var(--muted);padding:26px;text-align:center}
+.tile .tline{display:flex;justify-content:space-between;gap:8px;margin-top:9px;font-size:12.5px;color:var(--ink2);margin-right:34px}
+.tile .tline+.tbar{margin-right:34px}
+.tile .tline b{color:var(--ink)}
+.tile .tline+.tbar{margin-top:4px}
+
+/* ---------- targets ---------- */
+.tgsum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.tgsum .stat .v{font-size:23px}
+.how{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.how .chip{display:inline-block;line-height:1.6;background:#fff;border-color:var(--line);font-weight:500;color:var(--ink2);max-width:100%}
+.how .chip b{color:var(--ink);font-weight:700}
+.how .chip.warn{background:var(--avg-bg);border-color:transparent;color:var(--ink)}
+.abar{display:inline-block;width:92px;height:8px;background:var(--track);border-radius:999px;vertical-align:middle;margin-right:8px;position:relative;overflow:hidden}
+.abar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,var(--a),var(--a2))}
+.abar .mark{top:-1px;bottom:-1px}
+.tbl td .nt{color:var(--muted);font-weight:500}
+.tbl td.sub2{color:var(--ink2);font-weight:400}
+.dchip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;color:#fff;background:var(--dc,var(--a));vertical-align:1px}
 
 /* ---------- rank rows ---------- */
 .rlist{display:grid;gap:4px;margin-top:8px}
@@ -271,6 +289,7 @@ button.chip[aria-pressed="true"]{border-color:var(--sc)}
   .grid4{grid-template-columns:1fr 1fr}
   .grid4 .wide{grid-column:span 2;grid-row:auto}
   .stats4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tgsum{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:760px){ .grid2,.prog{grid-template-columns:1fr} }
 @media (max-width:680px){
@@ -362,7 +381,7 @@ var BANDS=[{k:'Excellent',v:'exc',ic:'●'},{k:'Good',v:'gd',ic:'●'},{k:'Avera
 var BV={};BANDS.forEach(function(b){BV[b.k]=b;});
 var DCOL={SBPDCL:'var(--sb)',NBPDCL:'var(--nb)'};
 var DIAL_MAX=1.5;
-var TABS=[['overview','Overview'],['div','Divisions'],['sub','Sub Divisions'],['sec','Sections'],['chan','Payment Channels'],['cons','Consumers'],['trend','Trend']];
+var TABS=[['overview','Overview'],['tgt','Targets'],['div','Divisions'],['sub','Sub Divisions'],['sec','Sections'],['chan','Payment Channels'],['cons','Consumers'],['trend','Trend']];
 var THEMES=[{v:'sky',t:'Sky',c:'linear-gradient(135deg,#2f7df6,#22c1dc)'},{v:'mint',t:'Mint',c:'linear-gradient(135deg,#0a9b85,#4eb068)'},
             {v:'sunrise',t:'Sunrise',c:'linear-gradient(135deg,#f0752f,#f7a531)'},{v:'lavender',t:'Lavender',c:'linear-gradient(135deg,#7a65c2,#e27aab)'}];
 var ICON={
@@ -372,7 +391,7 @@ var ICON={
   x:'<path d="M5 5l14 14M19 5 5 19"/>'
 };
 function svgIcon(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[n]+'</svg>';}
-var S={r:null,discom:'ALL',circle:'',div:'',sub:'',tab:'overview',band:'',search:'',secSort:{k:'eff',d:1},show:60,sort:'eff',code:null,first:true};
+var S={r:null,discom:'ALL',circle:'',div:'',sub:'',tab:'overview',band:'',search:'',secSort:{k:'eff',d:1},show:60,sort:'eff',code:null,first:true,tl:'',tq:'',tSort:{k:'ach',d:-1},tShow:80};
 
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
 function $(id){return document.getElementById(id);}
@@ -487,10 +506,33 @@ function group(list,lvl){var m={},order=[];list.forEach(function(o){var r=o.r,k,
   gs.filter(function(g){return g.a.elig;}).sort(function(x,y){return y.a.eff-x.a.eff;}).forEach(function(g,i){g.rank=i+1;});
   return gs;}
 function nextLevel(){return S.sub?['x','Sections']:S.div?['s','Sub Divisions']:['d','Divisions'];}
-function targetsFor(){if(S.sub)return null;var t=0,any=false,divs={};rowsIn().forEach(function(o){divs[o.d+'|'+o.r[I.d]]=1;});
-  scopeDiscoms().forEach(function(d){(S.r.data[d].targets||[]).forEach(function(x){if(divs[d+'|'+x[1]]&&(!S.circle||x[0]===S.circle)){t+=Number(x[2])||0;any=true;}});});
-  return any?t:null;}
-function divTarget(d,div){var t=null;((S.r.data[d]||{}).targets||[]).forEach(function(x){if(x[1]===div)t=(t||0)+Number(x[2]);});return t;}
+/* ---------- monthly targets ----------
+   A target given for a Section is used as it is. A target given for a Division is shared among its
+   sections in proportion to their active consumers in this report (same target per consumer across
+   the division). Sub Division, Division, Circle and DISCOM targets are the sums of their sections. */
+var TG={},TGI={};
+function nm(x){return String(x==null?'':x).trim().toUpperCase();}
+function secKey(d,r){return d+'|'+nm(r[I.d])+'|'+nm(r[I.s])+'|'+nm(r[I.x]);}
+function buildTargets(){TG={};TGI={};if(!S.r)return;
+  Object.keys(S.r.data).forEach(function(d){var b=S.r.data[d],rows=b.sections||[],info={month:b.mtMonth,nSec:0,nDiv:0,given:0,shared:0,lost:0,lostT:0,dup:0,noCons:[]};
+    var secT={},divT={},divHasSec={},divAct={},seen={},usedDiv={};
+    (b.mt||[]).forEach(function(x){var t=Number(x[5]);if(!isFinite(t))return;var dv=nm(x[2]);
+      if(x[0]==='Section'){var k=dv+'|'+nm(x[3])+'|'+nm(x[4]);if(k in secT){info.dup++;return;}secT[k]=t;divHasSec[dv]=1;info.nSec++;}
+      else{if(dv in divT){info.dup++;return;}divT[dv]=t;info.nDiv++;}});
+    rows.forEach(function(r){var dv=nm(r[I.d]);divAct[dv]=(divAct[dv]||0)+(Number(r[I.act])||0);});
+    rows.forEach(function(r){var dv=nm(r[I.d]),k=dv+'|'+nm(r[I.s])+'|'+nm(r[I.x]),act=Number(r[I.act])||0;
+      if(k in secT){TG[d+'|'+k]={t:secT[k],how:'s'};seen[k]=1;info.given++;}
+      else if(!divHasSec[dv]&&(dv in divT)&&divAct[dv]>0){TG[d+'|'+k]={t:divT[dv]*act/divAct[dv],how:'d'};usedDiv[dv]=1;info.shared++;}});
+    Object.keys(secT).forEach(function(k){if(!seen[k]){info.lost++;info.lostT+=secT[k];}});
+    Object.keys(divT).forEach(function(dv){if(usedDiv[dv])return;if(!(dv in divAct)||divHasSec[dv]){info.lost++;info.lostT+=divT[dv];}else info.noCons.push(dv);});
+    info.any=info.nSec+info.nDiv>0;TGI[d]=info;});}
+/* target of a set of sections: total, consumers and collection of the sections that carry a target */
+function tgtOf(list){var t=0,c=0,col=0,any=false;list.forEach(function(o){var x=TG[secKey(o.d,o.r)];if(!x)return;any=true;t+=x.t;c+=Number(o.r[I.act])||0;col+=Number(o.r[I.col])||0;});
+  return any?{t:t,c:c,col:col,ach:t>0?col/t:null,bal:t-col,pc:c?t*1e5/c:null}:null;}
+function targetsFor(){var x=tgtOf(rowsIn());return x?x.t:null;}
+function monthPassed(){var p=String(S.r.period).split('-'),y=+p[0],m=+p[1],d=+p[2];var days=new Date(y,m,0).getDate();return {d:d,days:days,f:d/days};}
+function tgFill(ach){return fill(Math.min(ach||0,1.2)/1.2,'linear-gradient(90deg,var(--a),var(--a2))');}
+function tgMark(){return '<span class="mark" style="left:'+(monthPassed().f/1.2*100).toFixed(1)+'%"></span>';}
 function scopeName(){if(S.sub)return S.sub;if(S.div)return S.div;if(S.circle)return S.circle+' Circle';return S.discom==='ALL'?(Object.keys(S.r.data).length>1?'Bihar':Object.keys(S.r.data)[0]):S.discom;}
 function counterSet(){return (rules().counterSources||['COUNTER']).map(function(x){return String(x).toUpperCase();});}
 
@@ -526,9 +568,9 @@ Array.prototype.forEach.call($('tabs').querySelectorAll('.tab'),function(b){b.on
 
 function render(){
   if(!S.r)return;
-  buildFilters();computeGone();
+  buildFilters();computeGone();buildTargets();
   Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){var on=b.getAttribute('data-t')===S.tab;b.setAttribute('aria-pressed',String(on));b.classList.toggle('on',on);});
-  var f={overview:vOverview,div:vDivisions,sub:vSubs,sec:vSections,chan:vChannels,cons:vConsumers,trend:vTrend}[S.tab];
+  var f={overview:vOverview,tgt:vTargets,div:vDivisions,sub:vSubs,sec:vSections,chan:vChannels,cons:vConsumers,trend:vTrend}[S.tab];
   var m=$('main');m.innerHTML='';f(m);grow();
 }
 function sechead(t,n){return '<div class="sechead"><h2>'+t+'</h2>'+(n!=null?'<span class="count">'+n+'</span>':'')+'</div>';}
@@ -542,7 +584,7 @@ function sortGroups(gs,how){var f={eff:function(a,b){return (b.a.eff==null?-1:b.
 
 /* ---------- Overview ---------- */
 function vOverview(m){
-  var rows=rowsIn(),a=agg(rows),tgt=targetsFor(),ds=scopeDiscoms(),both=S.discom==='ALL'&&ds.length>1&&!S.circle&&!S.div&&!S.sub;
+  var rows=rowsIn(),a=agg(rows),tx=tgtOf(rows),ds=scopeDiscoms(),mp=monthPassed(),both=S.discom==='ALL'&&ds.length>1&&!S.circle&&!S.div&&!S.sub;
   var h='<div class="intro">';
   h+='<div class="hero"><div class="card dialcard"><div class="dialbox">'+dial(a.eff,true)+'</div><div class="dialval"><div><span class="v">'+(a.eff==null?'-':(a.eff*100).toFixed(1))+'</span><span class="u">%</span></div><div class="l">Collection efficiency · '+esc(scopeName())+'</div>'+chip(a.band)+'</div></div>';
   h+='<div class="kpis">'+
@@ -558,7 +600,7 @@ function vOverview(m){
     '<div class="stat k-mint"><div class="l">Units billed</div><div class="v">'+(a.u==null?'-':inr(a.u/1e6,2)+'<small>MU</small>')+'</div><div class="s">'+(a.upb==null?'&nbsp;':inr(a.upb)+' units per billed consumer')+'</div></div></div>';
   h+='<div class="card" style="margin-top:14px"><div class="prog">'+
     '<div class="pr"><div class="pt"><span>Collection against demand</span><b>'+pct(a.dem>0?a.col/a.dem:null)+'</b></div><div class="trk">'+fill(a.dem>0?a.col/a.dem:0,bvar(a.band))+'</div><div class="ps">'+lk(a.col)+' of '+lk(a.dem)+'</div></div>'+
-    '<div class="pr"><div class="pt"><span>Collection against target</span><b>'+(tgt?pct(a.col/tgt):'Not fixed')+'</b></div><div class="trk">'+(tgt?fill(a.col/tgt,'linear-gradient(90deg,var(--a),var(--a2))'):'')+'</div><div class="ps">'+(tgt?lk(a.col)+' of '+lk(tgt):'&nbsp;')+'</div></div></div></div>';
+    '<div class="pr"><div class="pt"><span>Collection against monthly target</span><b>'+(tx?pct(tx.ach):'Not fixed')+'</b></div><div class="trk" style="position:relative">'+(tx?tgFill(tx.ach)+tgMark():'')+'</div><div class="ps">'+(tx?lk(tx.col)+' of '+lk(tx.t)+' · ₹ '+inr(tx.pc)+' per consumer · day '+mp.d+' of '+mp.days:'&nbsp;')+'</div></div></div></div>';
   if(both){
     h+='<div class="duo">'+ds.map(function(d){var x=agg(rows.filter(function(o){return o.d===d;}));
       return '<button class="card dcard" data-dc="'+d+'" style="--dc:'+(DCOL[d]||'var(--a)')+'"><div class="mini">'+dial(x.eff,false,d)+'<div class="mv">'+pct(x.eff)+'</div></div><div style="min-width:0;flex:1"><div class="dname"><span class="dot"></span>'+d+' <small>'+esc((S.r.meta.names||{})[d]||'')+'</small></div>'+
@@ -593,12 +635,13 @@ function closePanel(){panel.classList.remove('on');veil.classList.remove('on');p
 veil.onclick=closePanel;document.addEventListener('keydown',function(e){if(e.key==='Escape')closePanel();});
 function bindOpen(root,gs,lvl){Array.prototype.forEach.call(root.querySelectorAll('[data-k]'),function(el){el.onclick=function(){var k=el.getAttribute('data-k');var g=gs.filter(function(x){return x.k===k;})[0];if(g)openPanel(g,lvl);};});}
 function openPanel(g,lvl){
-  var a=g.a,t=lvl==='d'?divTarget(g.d,g.name):null,kids=group(g.rows,lvl==='d'?'s':'x');
+  var a=g.a,tx=tgtOf(g.rows),kids=group(g.rows,lvl==='d'?'s':'x');
   var kidName=lvl==='d'?'Sub divisions':'Sections';
   panel.style.cssText=bstyle(a.band);
   $('pHead').innerHTML='<div class="mini2">'+dial(a.eff,false,g.name)+'</div><div style="min-width:0"><h2 id="pTitle">'+esc(g.name)+'</h2><p>'+(lvl==='d'?esc(g.circle)+' Circle · '+g.d:esc(g.div)+' Division · '+g.d)+'</p><div class="pv">'+pct(a.eff)+'</div>'+badge(a.band)+'</div><button class="iconbtn x" id="pX" aria-label="Close">'+svgIcon('x')+'</button>';
   var h='<div class="pgrid">'+[[lk(a.dem),'Demand'],[lk(a.col),'Collection'],[lk(a.gap),'Collection gap'],[inr(a.tb),'Billed consumers'],[pct(a.payp),'Paying of billed'],[g.rank?'#'+g.rank:'-','Rank'],
-    [inr(a.act),'Active consumers'],[pct(a.nc),'Digital / agent share'],[t?pct(a.col/t):'Not fixed','Against target']].map(function(x){return '<div class="pk"><div class="v">'+x[0]+'</div><div class="l">'+x[1]+'</div></div>';}).join('')+'</div>';
+    [inr(a.act),'Active consumers'],[pct(a.nc),'Digital / agent share'],[tx?lk(tx.t):'Not fixed','Monthly target'],
+    [tx?pct(tx.ach):'-','Collected of target'],[tx?lk(tx.bal):'-','Left to collect'],[tx&&tx.pc!=null?'₹ '+inr(tx.pc):'-','Target per consumer']].map(function(x){return '<div class="pk"><div class="v">'+x[0]+'</div><div class="l">'+x[1]+'</div></div>';}).join('')+'</div>';
   var ks=sortGroups(kids,'low'),mx=Math.max(1.5,Math.min(3,ks.reduce(function(s,x){return Math.max(s,x.a.eff||0);},0)));
   h+='<div class="card"><div class="cardhead"><h3>'+kidName+' <small>weakest first</small></h3><button class="btn" id="pGo">Open '+kidName.toLowerCase()+'</button></div><div class="hbars">'+
     ks.map(function(x){return hbar(x.name,'',Math.min(x.a.eff||0,mx)/mx,bvar(x.a.band),pct(x.a.eff),effTip(x),null,rules().excellent/mx);}).join('')+'</div></div>';
@@ -612,11 +655,11 @@ function openPanel(g,lvl){
 function vDivisions(m){
   var gs=group(rowsIn(),'d'),shown=sortGroups(gs.filter(function(g){return !S.band||g.a.band===S.band;}),S.sort);
   var h=sechead('Divisions · '+esc(scopeName()),gs.length)+keyChips(gs)+'<div class="ctrl">'+sortPills(S.sort)+'</div><div class="tiles">'+
-    shown.map(function(g){var a=g.a,t=divTarget(g.d,g.name);
+    shown.map(function(g){var a=g.a,tx=tgtOf(g.rows);
       return '<button class="tile" data-k="'+esc(g.k)+'" style="'+bstyle(a.band)+'"><div class="hd"><div style="min-width:0"><div class="nm">'+esc(g.name)+'</div><div class="ci">'+esc(g.circle)+' Circle · '+g.d+'</div></div><div class="ring">'+ring(Math.min(a.eff||0,1),bvar(a.band),14)+'</div></div>'+
       (a.eff==null?'<div class="big none">'+esc(a.band)+'</div>':'<div class="big">'+(a.eff*100).toFixed(1)+'<small>%</small></div>')+
       '<div class="facts"><span>Demand <b>'+inr(a.dem,1)+' L</b></span><span>Collection <b>'+inr(a.col,1)+' L</b></span><span>Gap <b>'+inr(a.gap,1)+' L</b></span></div>'+
-      (t?'<div class="tbar" data-tip="<b>'+pct(a.col/t)+'</b>Against target '+lk(t)+'">'+fill(a.col/t,'linear-gradient(90deg,var(--a),var(--a2))')+'</div>':'')+
+      (tx?'<div class="tline"><span>Target <b>'+inr(tx.t,1)+' L</b></span><span><b>'+pct(tx.ach)+'</b> collected</span></div><div class="tbar" data-tip="<b>'+pct(tx.ach)+'</b>of target '+lk(tx.t)+'<br>Left '+lk(tx.bal)+'<br>₹ '+inr(tx.pc)+' per consumer">'+tgFill(tx.ach)+tgMark()+'</div>':'')+
       (g.rank?'<span class="rk">#'+g.rank+'</span>':'')+'</button>';}).join('')+'</div>';
   m.innerHTML=h;bindChips(m);bindSort(m);bindOpen(m,gs,'d');
 }
@@ -625,7 +668,7 @@ function vSubs(m){
   var gs=group(rowsIn(),'s'),shown=sortGroups(gs.filter(function(g){return !S.band||g.a.band===S.band;}),S.sort);
   var mx=Math.max(1.5,Math.min(3,shown.reduce(function(s,g){return Math.max(s,g.a.eff||0);},0)));
   var h=sechead('Sub Divisions · '+esc(scopeName()),gs.length)+keyChips(gs)+'<div class="ctrl">'+sortPills(S.sort)+'</div><div class="card"><div class="rlist">'+
-    shown.map(function(g,i){var a=g.a;return '<button class="rowbtn rrow'+(S.sort==='eff'&&i<3?' lead':'')+'" data-k="'+esc(g.k)+'" data-tip="'+esc(effTip(g))+'"><span class="no">'+(g.rank||'-')+'</span><span style="min-width:0"><div class="t1">'+esc(g.name)+'</div><div class="t2">'+esc(g.div)+' · Demand '+inr(a.dem,1)+' L · Gap '+inr(a.gap,1)+' L</div></span><span class="trk">'+fill(Math.min(a.eff||0,mx)/mx,bvar(a.band))+'<span class="mark" style="left:'+(rules().excellent/mx*100).toFixed(1)+'%"></span></span><span class="vl">'+pct(a.eff)+'</span></button>';}).join('')+
+    shown.map(function(g,i){var a=g.a;return '<button class="rowbtn rrow'+(S.sort==='eff'&&i<3?' lead':'')+'" data-k="'+esc(g.k)+'" data-tip="'+esc(effTip(g))+'"><span class="no">'+(g.rank||'-')+'</span><span style="min-width:0"><div class="t1">'+esc(g.name)+'</div><div class="t2">'+esc(g.div)+' · Demand '+inr(a.dem,1)+' L · Gap '+inr(a.gap,1)+' L'+(function(){var tx=tgtOf(g.rows);return tx?' · Target '+inr(tx.t,1)+' L ('+pct(tx.ach)+' collected)':'';})()+'</div></span><span class="trk">'+fill(Math.min(a.eff||0,mx)/mx,bvar(a.band))+'<span class="mark" style="left:'+(rules().excellent/mx*100).toFixed(1)+'%"></span></span><span class="vl">'+pct(a.eff)+'</span></button>';}).join('')+
     (shown.length?'':'<div class="empty">Nothing to show</div>')+'</div></div>';
   m.innerHTML=h;bindChips(m);bindSort(m);bindOpen(m,gs,'s');
 }
@@ -633,17 +676,71 @@ function vSubs(m){
 function vSections(m){
   var gs=group(rowsIn(),'x'),q=S.search.trim().toUpperCase();
   var list=gs.filter(function(g){return (!S.band||g.a.band===S.band)&&(!q||(g.name+' '+g.sub+' '+g.div).toUpperCase().indexOf(q)>=0);});
-  var cols=[['name','Section','t'],['sub','Sub Division','t'],['div','Division','t'],['dem','Demand (₹ L)','n'],['col','Collection (₹ L)','n'],['eff','Efficiency','n'],['gap','Gap (₹ L)','n'],['tb','Billed','n'],['payp','Paying of billed','n'],['band','Status','t']];
+  var cols=[['name','Section','t'],['sub','Sub Division','t'],['div','Division','t'],['dem','Demand (₹ L)','n'],['col','Collection (₹ L)','n'],['eff','Efficiency','n'],['gap','Gap (₹ L)','n'],['tgt','Target (₹ L)','n'],['ach','Of target','n'],['tb','Billed','n'],['payp','Paying of billed','n'],['band','Status','t']];
+  list.forEach(function(g){var tx=tgtOf(g.rows);g.tgt=tx?tx.t:null;g.ach=tx?tx.ach:null;});
   var sk=S.secSort.k,sd=S.secSort.d;
   list.sort(function(x,y){var a=(sk in x.a)?x.a[sk]:x[sk],b=(sk in y.a)?y.a[sk]:y[sk];if(a==null)a=-1e18;if(b==null)b=-1e18;return (a<b?1:a>b?-1:0)*sd;});
   var h=sechead('Sections · '+esc(scopeName()),list.length)+keyChips(gs)+'<div class="card"><div class="ctrl" style="margin:0"><input id="secQ" type="search" placeholder="Find a section" value="'+esc(S.search)+'" aria-label="Find a section"></div><div class="tblwrap"><table class="tbl"><thead><tr>'+
     cols.map(function(c){return '<th class="'+(c[2]==='n'?'n':'')+'" data-s="'+c[0]+'">'+c[1]+(sk===c[0]?(sd>0?' ▾':' ▴'):'')+'</th>';}).join('')+'</tr></thead><tbody>'+
-    list.slice(0,S.show).map(function(g){var a=g.a;return '<tr><td>'+esc(g.name)+'</td><td>'+esc(g.sub)+'</td><td>'+esc(g.div)+'</td><td class="n">'+inr(a.dem,2)+'</td><td class="n">'+inr(a.col,2)+'</td><td class="n"><span class="mbar"><i style="width:'+(a.eff==null?0:Math.min(a.eff,1.5)/1.5*100)+'%;background:'+bvar(a.band)+'"></i></span>'+pct(a.eff)+'</td><td class="n">'+inr(a.gap,2)+'</td><td class="n">'+inr(a.tb)+'</td><td class="n">'+pct(a.payp)+'</td><td>'+badge(a.band)+'</td></tr>';}).join('')+
+    list.slice(0,S.show).map(function(g){var a=g.a;return '<tr><td>'+esc(g.name)+'</td><td>'+esc(g.sub)+'</td><td>'+esc(g.div)+'</td><td class="n">'+inr(a.dem,2)+'</td><td class="n">'+inr(a.col,2)+'</td><td class="n"><span class="mbar"><i style="width:'+(a.eff==null?0:Math.min(a.eff,1.5)/1.5*100)+'%;background:'+bvar(a.band)+'"></i></span>'+pct(a.eff)+'</td><td class="n">'+inr(a.gap,2)+'</td><td class="n">'+(g.tgt==null?'<span class="nt">Not fixed</span>':inr(g.tgt,2))+'</td><td class="n">'+pct(g.ach)+'</td><td class="n">'+inr(a.tb)+'</td><td class="n">'+pct(a.payp)+'</td><td>'+badge(a.band)+'</td></tr>';}).join('')+
     '</tbody></table></div>'+(list.length>S.show?'<div class="more"><button class="btn" id="more">Show more ('+(list.length-S.show)+')</button></div>':'')+'</div>';
   m.innerHTML=h;bindChips(m);
   $('secQ').oninput=function(){S.search=this.value;S.show=60;var pos=this.selectionStart;render();var n=$('secQ');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};
   Array.prototype.forEach.call(m.querySelectorAll('th[data-s]'),function(th){th.onclick=function(){var k=th.getAttribute('data-s');S.secSort={k:k,d:S.secSort.k===k?-S.secSort.d:1};render();};});
   if($('more'))$('more').onclick=function(){S.show+=100;render();};
+}
+/* ---------- Targets ---------- */
+function tgLevel(){var l=S.tl;if(!l)l=S.sub?'x':S.div?'s':S.circle?'d':'c';return l;}
+function vTargets(m){
+  var rows=rowsIn(),tot=tgtOf(rows),mp=monthPassed(),ds=scopeDiscoms(),lvl=tgLevel();
+  var LV=[['c','Circles'],['d','Divisions'],['s','Sub Divisions'],['x','Sections']];
+  var mon=(function(){var p=String(S.r.period).split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+p[1]-1]+' '+p[0];})();
+  var h=sechead('Monthly targets · '+esc(scopeName())+' · '+mon,null);
+  if(!tot){
+    m.innerHTML=h+'<div class="card"><div class="empty">No collection target is fixed for '+mon+(S.discom==='ALL'?'':' for '+esc(S.discom))+'.</div></div>';return;}
+  h+='<div class="tgsum">'+
+    '<div class="stat k-sky"><div class="l">Monthly target</div><div class="v">₹ '+crN(tot.t)+'<small>Cr</small></div><div class="s">'+lk(tot.t)+'</div></div>'+
+    '<div class="stat k-mint"><div class="l">Collected so far</div><div class="v">₹ '+crN(tot.col)+'<small>Cr</small></div><div class="s">'+lk(tot.col)+'</div></div>'+
+    '<div class="stat k-lilac"><div class="l">Collected of target</div><div class="v">'+pct(tot.ach)+'</div><div class="s">Day '+mp.d+' of '+mp.days+' ('+pct(mp.f,0)+' of the month)</div></div>'+
+    '<div class="stat k-rose"><div class="l">Left to collect</div><div class="v">₹ '+crN(tot.bal)+'<small>Cr</small></div><div class="s">'+(mp.days-mp.d>0?'₹ '+inr(tot.bal/(mp.days-mp.d),1)+' L a day for '+(mp.days-mp.d)+' days':'Last day of the month')+'</div></div>'+
+    '<div class="stat k-sun"><div class="l">Target per consumer</div><div class="v">₹ '+inr(tot.pc)+'</div><div class="s">'+inr(tot.c)+' active consumers</div></div></div>';
+  var inScope={};rows.forEach(function(o){inScope[o.d]=1;});
+  var how='';ds.filter(function(d){return inScope[d];}).forEach(function(d){var i=TGI[d];if(!i)return;
+    if(!i.any){how+='<span class="chip"><span class="dchip" style="--dc:'+(DCOL[d]||'var(--a)')+'">'+d+'</span> No target fixed for '+mon+'</span>';return;}
+    how+='<span class="chip"><span class="dchip" style="--dc:'+(DCOL[d]||'var(--a)')+'">'+d+'</span> '+(i.nSec?'<b>'+inr(i.given)+'</b> section targets as given':'')+(i.nSec&&i.shared?' · ':'')+(i.shared?'<b>'+inr(i.nDiv)+'</b> division targets shared among <b>'+inr(i.shared)+'</b> sections by active consumers':'')+'</span>';
+    if(i.lost)how+='<span class="chip warn">'+d+': '+i.lost+' target'+(i.lost>1?'s':'')+' ('+lk(i.lostT)+') name an office not in this report</span>';
+    if(i.noCons.length)how+='<span class="chip warn">'+d+': no active consumers to share the target of '+esc(i.noCons.join(', '))+'</span>';
+    if(i.dup)how+='<span class="chip warn">'+d+': '+i.dup+' repeated target row'+(i.dup>1?'s':'')+' left out</span>';});
+  h+='<div class="how">'+how+'</div>';
+  // rows at the chosen level
+  var gs=group(rows,lvl==='x'?'x':lvl).map(function(g){var tx=tgtOf(g.rows);g.tx=tx;g.t=tx?tx.t:null;g.c=tx?tx.c:Number(g.a.act)||0;g.tc=tx?tx.col:null;g.ach=tx?tx.ach:null;g.bal=tx?tx.bal:null;g.pc=tx?tx.pc:null;
+    g.place=lvl==='c'?g.d:lvl==='d'?g.circle:lvl==='s'?g.div+' · '+g.circle:g.sub+' · '+g.div;return g;});
+  var q=S.tq.trim().toUpperCase();
+  var list=gs.filter(function(g){return !q||(g.name+' '+g.place).toUpperCase().indexOf(q)>=0;});
+  var sk=S.tSort.k,sd=S.tSort.d;
+  list.sort(function(x,y){var a=x[sk],b=y[sk];if(sk==='name'||sk==='place'){return (a<b?-1:a>b?1:0)*sd;}
+    if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return (a-b)*sd;});
+  var cols=[['name',LV.filter(function(x){return x[0]===lvl;})[0][1].replace(/s$/,''),'t'],['place','Part of','t'],['c','Active consumers','n'],['t','Target (₹ L)','n'],['pc','Per consumer (₹)','n'],['tc','Collected (₹ L)','n'],['ach','Of target','n'],['bal','Left (₹ L)','n']];
+  h+='<div class="card"><div class="ctrl" style="margin:0"><div class="pills" id="tgLv" role="group" aria-label="Level">'+LV.map(function(x){return '<button data-l="'+x[0]+'" aria-pressed="'+(x[0]===lvl)+'">'+x[1]+'</button>';}).join('')+'</div>'+
+    '<input id="tgQ" type="search" placeholder="Find" value="'+esc(S.tq)+'" aria-label="Find"><button class="btn" id="tgCsv">Download</button></div>'+
+    '<div class="tblwrap"><table class="tbl"><thead><tr>'+cols.map(function(c){return '<th class="'+(c[2]==='n'?'n':'')+'" data-s="'+c[0]+'">'+c[1]+(sk===c[0]?(sd<0?' ▾':' ▴'):'')+'</th>';}).join('')+'</tr></thead><tbody>'+
+    list.slice(0,S.tShow).map(function(g){var w=Math.min(g.ach||0,1.2)/1.2*100;
+      return '<tr><td>'+esc(g.name)+'</td><td class="sub2">'+esc(g.place)+'</td><td class="n">'+inr(g.c)+'</td>'+
+        (g.tx?'<td class="n">'+inr(g.t,2)+'</td><td class="n">'+inr(g.pc)+'</td><td class="n">'+inr(g.tc,2)+'</td><td class="n"><span class="abar" data-tip="<b>'+pct(g.ach)+'</b>of target<br>'+esc(pct(mp.f,0))+' of the month passed"><i style="width:'+w.toFixed(1)+'%"></i>'+tgMark()+'</span>'+pct(g.ach)+'</td><td class="n">'+inr(g.bal,2)+'</td>'
+          :'<td class="n"><span class="nt">Not fixed</span></td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td class="n">-</td>')+'</tr>';}).join('')+
+    '</tbody></table></div>'+(list.length>S.tShow?'<div class="more"><button class="btn" id="tgMore">Show more ('+(list.length-S.tShow)+')</button></div>':'')+'</div>';
+  m.innerHTML=h;
+  Array.prototype.forEach.call(m.querySelectorAll('#tgLv button'),function(b){b.onclick=function(){S.tl=b.getAttribute('data-l');S.tShow=80;render();};});
+  $('tgQ').oninput=function(){S.tq=this.value;S.tShow=80;var pos=this.selectionStart;render();var n=$('tgQ');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};
+  Array.prototype.forEach.call(m.querySelectorAll('th[data-s]'),function(th){th.onclick=function(){var k=th.getAttribute('data-s');S.tSort={k:k,d:S.tSort.k===k?-S.tSort.d:(k==='name'||k==='place'?1:-1)};render();};});
+  if($('tgMore'))$('tgMore').onclick=function(){S.tShow+=200;render();};
+  $('tgCsv').onclick=function(){
+    var head=['DISCOM'].concat(lvl==='c'?['Circle']:lvl==='d'?['Circle','Division']:lvl==='s'?['Circle','Division','Sub Division']:['Circle','Division','Sub Division','Section'],['Active consumers','Monthly target (Rs Lakh)','Target per consumer (Rs)','Collected (Rs Lakh)','Collected of target %','Left to collect (Rs Lakh)']);
+    var out=[head].concat(list.map(function(g){var place=lvl==='c'?[g.name]:lvl==='d'?[g.circle,g.name]:lvl==='s'?[g.circle,g.div,g.name]:[g.circle,g.div,g.sub,g.name];
+      return [g.d].concat(place,[g.c,g.t==null?'':g.t.toFixed(2),g.pc==null?'':Math.round(g.pc),g.tc==null?'':g.tc.toFixed(2),g.ach==null?'':(g.ach*100).toFixed(1),g.bal==null?'':g.bal.toFixed(2)]);}));
+    var csv=out.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',');}).join('\r\n');
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='Targets_'+dmy(S.r.period)+'_'+LV.filter(function(x){return x[0]===lvl;})[0][1].replace(/ /g,'')+'.csv';
+    document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},3000);};
 }
 /* ---------- Payment channels ---------- */
 function chanRows(){var out=[];scopeDiscoms().forEach(function(d){(S.r.data[d].channels||[]).forEach(function(c){if((!S.circle||c[0]===S.circle)&&(!S.div||c[1]===S.div))out.push({d:d,c:c});});});return out;}

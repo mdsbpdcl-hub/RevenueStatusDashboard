@@ -18,3 +18,12 @@ IN_DIR=<reports folder> node e2e.js
 ```
 
 Wording that names a desktop file (`settings.ini`, `collection_targets.csv`, `master_hierarchy.csv`) reads "the settings", "the targets list" or "the master list" on the web; `compare.py` allows for that and for the Notes sheet.
+
+# Dashboard targets (v1.7)
+
+```
+python3 build_targets.py <target files folder> <data folder>      # rows for the Monthly_Targets tab (names matched to the dashboard)
+node dash_server.js <sections.json> <monthly_targets.json> &        # real Code.gs + Dashboard.html with one day's figures
+node dash_e2e.js <out folder>                                       # opens the Targets view, downloads its tables, screenshots
+python3 dash_targets_check.py <sections.json> <monthly_targets.json> 2026-12 <out folder>   # independent recalculation
+```
