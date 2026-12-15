@@ -1,6 +1,7 @@
 """Independent check of the dashboard's target figures. Works out section targets from the target rows and the day's
 active consumers, rolls them up, and compares with the CSV files the dashboard page downloaded.
-Usage: dash_targets_check.py sections.json monthly_targets.json month csv_dir"""
+Usage: dash_targets_check.py sections.json monthly_targets.json month csv_dir
+Rule: a Section row is used as given; every other section of a division with a Division row gets its share by active consumers."""
 import json, sys, csv, glob, os, re
 from collections import defaultdict
 secs, mt, month, cdir = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))[1:], sys.argv[3], sys.argv[4]
@@ -16,8 +17,8 @@ for d, rows in secs.items():
     for r in rows:
         c, dv, sb, sc, act, col = n(r[1]), n(r[2]), n(r[3]), n(r[4]), float(r[5] or 0), float(r[15] or 0)
         k = (dv, sb, sc)
-        if k in sec_t: t = sec_t[k]
-        elif dv not in div_has_sec and dv in div_t and div_act[dv] > 0: t = div_t[dv] * act / div_act[dv]
+        if k in sec_t: t = sec_t[k]                      # a section row always wins
+        elif dv in div_t and div_act[dv] > 0: t = div_t[dv] * act / div_act[dv]   # others: share of the division target
         else: continue
         for key in (('c', d, c), ('d', d, c, dv), ('s', d, c, dv, sb), ('x', d, c, dv, sb, sc)):
             e = exp.setdefault(key, [0.0, 0.0, 0.0]); e[0] += act; e[1] += t; e[2] += col

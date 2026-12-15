@@ -461,6 +461,21 @@ body{background:#f3f5f9;background-attachment:scroll}
 .tbl th:first-child{background:#f5f7fa}
 button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--t2);outline-offset:2px}
 .panel:not(.on){box-shadow:none;visibility:hidden}
+.tgnote{font-size:13px;color:var(--ink2);background:var(--tl);border:1px solid var(--t2);border-radius:10px;padding:8px 12px;margin-top:10px}
+.edbtn{border:1px solid var(--t2);background:var(--tl);color:var(--td);border-radius:8px;padding:4px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.edtag{display:inline-block;font-size:11px;font-weight:700;color:var(--td);background:var(--tl);border:1px solid var(--t2);border-radius:999px;padding:0 7px;margin-left:4px;vertical-align:1px}
+.tedit{position:fixed;inset:0;z-index:96;background:rgba(29,36,51,.28);display:grid;place-items:center;padding:16px}
+.tecard{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 50px -20px rgba(29,36,51,.45);width:min(460px,100%);padding:18px 20px;max-height:calc(100vh - 32px);overflow:auto}
+.tecard h3{font-size:18px;font-weight:800;margin-bottom:8px}
+.tewho b{display:block;font-size:17px}.tewho span{color:var(--muted);font-size:13px}
+.tegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 6px}
+.tegrid div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.tegrid span{display:block;font-size:12px;color:var(--muted)}.tegrid b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.tehow,.tepc{font-size:13px;color:var(--ink2);margin:6px 0}
+.tecard label{display:block;font-size:13.5px;font-weight:700;margin-top:10px}
+.tecard input{display:block;width:100%;box-sizing:border-box;margin-top:5px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px}
+.temsg{min-height:18px;font-size:13px;color:#b8352b;margin:8px 0 0}
+.tebtns{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+@media (max-width:420px){.tegrid{grid-template-columns:1fr 1fr}}
 .panel{background:#f3f5f9}
 </style>
 </head>
@@ -658,17 +673,18 @@ var TG={},TGI={};
 function nm(x){return String(x==null?'':x).trim().toUpperCase();}
 function secKey(d,r){return d+'|'+nm(r[I.d])+'|'+nm(r[I.s])+'|'+nm(r[I.x]);}
 function buildTargets(){TG={};TGI={};if(!S.r)return;
-  Object.keys(S.r.data).forEach(function(d){var b=S.r.data[d],rows=b.sections||[],info={month:b.mtMonth,nSec:0,nDiv:0,given:0,shared:0,lost:0,lostT:0,dup:0,noCons:[]};
-    var secT={},divT={},divHasSec={},divAct={},seen={},usedDiv={};
+  Object.keys(S.r.data).forEach(function(d){var b=S.r.data[d],rows=b.sections||[],info={month:b.mtMonth,nSec:0,nDiv:0,given:0,shared:0,edited:0,lost:0,lostT:0,dup:0,noCons:[]};
+    var secT={},secE={},divT={},divHasSec={},divAct={},seen={},usedDiv={};
     (b.mt||[]).forEach(function(x){var t=Number(x[5]);if(!isFinite(t))return;var dv=nm(x[2]);
-      if(x[0]==='Section'){var k=dv+'|'+nm(x[3])+'|'+nm(x[4]);if(k in secT){info.dup++;return;}secT[k]=t;divHasSec[dv]=1;info.nSec++;}
+      if(x[0]==='Section'){var k=dv+'|'+nm(x[3])+'|'+nm(x[4]);if(k in secT){info.dup++;return;}secT[k]=t;if(x[6]==='edited')secE[k]=1;divHasSec[dv]=1;info.nSec++;}
       else{if(dv in divT){info.dup++;return;}divT[dv]=t;info.nDiv++;}});
     rows.forEach(function(r){var dv=nm(r[I.d]);divAct[dv]=(divAct[dv]||0)+(Number(r[I.act])||0);});
     rows.forEach(function(r){var dv=nm(r[I.d]),k=dv+'|'+nm(r[I.s])+'|'+nm(r[I.x]),act=Number(r[I.act])||0;
-      if(k in secT){TG[d+'|'+k]={t:secT[k],how:'s'};seen[k]=1;info.given++;}
-      else if(!divHasSec[dv]&&(dv in divT)&&divAct[dv]>0){TG[d+'|'+k]={t:divT[dv]*act/divAct[dv],how:'d'};usedDiv[dv]=1;info.shared++;}});
+      var share=(dv in divT)&&divAct[dv]>0?divT[dv]*act/divAct[dv]:null;
+      if(k in secT){TG[d+'|'+k]={t:secT[k],how:secE[k]?'e':'s',share:share};seen[k]=1;if(secE[k])info.edited++;else info.given++;if(share!=null)usedDiv[dv]=1;}
+      else if(share!=null){TG[d+'|'+k]={t:share,how:'d'};usedDiv[dv]=1;info.shared++;}});
     Object.keys(secT).forEach(function(k){if(!seen[k]){info.lost++;info.lostT+=secT[k];}});
-    Object.keys(divT).forEach(function(dv){if(usedDiv[dv])return;if(!(dv in divAct)||divHasSec[dv]){info.lost++;info.lostT+=divT[dv];}else info.noCons.push(dv);});
+    Object.keys(divT).forEach(function(dv){if(usedDiv[dv])return;if(!(dv in divAct)){info.lost++;info.lostT+=divT[dv];}else info.noCons.push(dv);});
     info.any=info.nSec+info.nDiv>0;TGI[d]=info;});}
 /* target of a set of sections: total, consumers and collection of the sections that carry a target */
 function tgtOf(list){var t=0,c=0,col=0,any=false;list.forEach(function(o){var x=TG[secKey(o.d,o.r)];if(!x)return;any=true;t+=x.t;c+=Number(o.r[I.act])||0;col+=Number(o.r[I.col])||0;});
@@ -853,7 +869,7 @@ function vTargets(m){
   var inScope={};rows.forEach(function(o){inScope[o.d]=1;});
   var how='';ds.filter(function(d){return inScope[d];}).forEach(function(d){var i=TGI[d];if(!i)return;
     if(!i.any){how+='<span class="chip"><span class="dchip" style="--dc:'+(DCOL[d]||'var(--a)')+'">'+d+'</span> No target fixed for '+mon+'</span>';return;}
-    how+='<span class="chip"><span class="dchip" style="--dc:'+(DCOL[d]||'var(--a)')+'">'+d+'</span> '+(i.nSec?'<b>'+inr(i.given)+'</b> section targets as given':'')+(i.nSec&&i.shared?' · ':'')+(i.shared?'<b>'+inr(i.nDiv)+'</b> division targets shared among <b>'+inr(i.shared)+'</b> sections by active consumers':'')+'</span>';
+    how+='<span class="chip"><span class="dchip" style="--dc:'+(DCOL[d]||'var(--a)')+'">'+d+'</span> '+(i.given?'<b>'+inr(i.given)+'</b> section targets as given':'')+(i.given&&i.shared?' · ':'')+(i.shared?'<b>'+inr(i.nDiv)+'</b> division targets shared among <b>'+inr(i.shared)+'</b> sections by active consumers':'')+(i.edited?' · <b>'+inr(i.edited)+'</b> section target'+(i.edited>1?'s':'')+' changed on the dashboard':'')+'</span>';
     if(i.lost)how+='<span class="chip warn">'+d+': '+i.lost+' target'+(i.lost>1?'s':'')+' ('+lk(i.lostT)+') name an office not in this report</span>';
     if(i.noCons.length)how+='<span class="chip warn">'+d+': no active consumers to share the target of '+esc(i.noCons.join(', '))+'</span>';
     if(i.dup)how+='<span class="chip warn">'+d+': '+i.dup+' repeated target row'+(i.dup>1?'s':'')+' left out</span>';});
@@ -867,15 +883,19 @@ function vTargets(m){
   list.sort(function(x,y){var a=x[sk],b=y[sk];if(sk==='name'||sk==='place'){return (a<b?-1:a>b?1:0)*sd;}
     if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return (a-b)*sd;});
   var cols=[['name',LV.filter(function(x){return x[0]===lvl;})[0][1].replace(/s$/,''),'t'],['place','Part of','t'],['c','Active consumers','n'],['t','Target (₹ L)','n'],['pc','Per consumer (₹)','n'],['tc','Collected (₹ L)','n'],['ach','Of target','n'],['bal','Left (₹ L)','n']];
+  var canEdit=lvl==='x';
   h+='<div class="card"><div class="ctrl" style="margin:0"><div class="pills" id="tgLv" role="group" aria-label="Level">'+LV.map(function(x){return '<button data-l="'+x[0]+'" aria-pressed="'+(x[0]===lvl)+'">'+x[1]+'</button>';}).join('')+'</div>'+
     '<input id="tgQ" type="search" placeholder="Find" value="'+esc(S.tq)+'" aria-label="Find"><button class="btn" id="tgCsv">Download</button></div>'+
-    '<div class="tblwrap"><table class="tbl"><thead><tr>'+cols.map(function(c){return '<th class="'+(c[2]==='n'?'n':'')+'" data-s="'+c[0]+'">'+c[1]+(sk===c[0]?(sd<0?' ▾':' ▴'):'')+'</th>';}).join('')+'</tr></thead><tbody>'+
-    list.slice(0,S.tShow).map(function(g){var w=Math.min(g.ach||0,1.2)/1.2*100;
-      return '<tr><td>'+esc(g.name)+'</td><td class="sub2">'+esc(g.place)+'</td><td class="n">'+inr(g.c)+'</td>'+
+    (canEdit?'<div class="tgnote">To change a section\'s target, use ✎ in its row. The upload password is needed. Sub division, division and circle targets add up by themselves.</div>':'')+
+    '<div class="tblwrap"><table class="tbl"><thead><tr>'+cols.map(function(c){return '<th class="'+(c[2]==='n'?'n':'')+'" data-s="'+c[0]+'">'+c[1]+(sk===c[0]?(sd<0?' ▾':' ▴'):'')+'</th>';}).join('')+(canEdit?'<th>Change</th>':'')+'</tr></thead><tbody>'+
+    list.slice(0,S.tShow).map(function(g,gi){var w=Math.min(g.ach||0,1.2)/1.2*100,tg=canEdit?TG[secKey(g.d,g.rows[0].r)]:null;
+      return '<tr><td>'+esc(g.name)+(tg&&tg.how==='e'?' <span class="edtag" title="Changed on the dashboard">changed</span>':'')+'</td><td class="sub2">'+esc(g.place)+'</td><td class="n">'+inr(g.c)+'</td>'+
         (g.tx?'<td class="n">'+inr(g.t,2)+'</td><td class="n">'+inr(g.pc)+'</td><td class="n">'+inr(g.tc,2)+'</td><td class="n"><span class="abar" data-tip="<b>'+pct(g.ach)+'</b>of target<br>'+esc(pct(mp.f,0))+' of the month passed"><i style="width:'+w.toFixed(1)+'%"></i>'+tgMark()+'</span>'+pct(g.ach)+'</td><td class="n">'+inr(g.bal,2)+'</td>'
-          :'<td class="n"><span class="nt">Not fixed</span></td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td class="n">-</td>')+'</tr>';}).join('')+
+          :'<td class="n"><span class="nt">Not fixed</span></td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td class="n">-</td>')+
+        (canEdit?'<td><button class="edbtn" data-edit="'+gi+'" aria-label="Change target of '+esc(g.name)+'">✎ Change</button></td>':'')+'</tr>';}).join('')+
     '</tbody></table></div>'+(list.length>S.tShow?'<div class="more"><button class="btn" id="tgMore">Show more ('+(list.length-S.tShow)+')</button></div>':'')+'</div>';
   m.innerHTML=h;
+  if(canEdit){var shown=list.slice(0,S.tShow);Array.prototype.forEach.call(m.querySelectorAll('[data-edit]'),function(b){b.onclick=function(){openTargetEdit(shown[+b.getAttribute('data-edit')]);};});}
   Array.prototype.forEach.call(m.querySelectorAll('#tgLv button'),function(b){b.onclick=function(){S.tl=b.getAttribute('data-l');S.tShow=80;render();};});
   $('tgQ').oninput=function(){S.tq=this.value;S.tShow=80;var pos=this.selectionStart;render();var n=$('tgQ');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};
   Array.prototype.forEach.call(m.querySelectorAll('th[data-s]'),function(th){th.onclick=function(){var k=th.getAttribute('data-s');S.tSort={k:k,d:S.tSort.k===k?-S.tSort.d:(k==='name'||k==='place'?1:-1)};render();};});
@@ -888,6 +908,40 @@ function vTargets(m){
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='Targets_'+dmy(S.r.period)+'_'+LV.filter(function(x){return x[0]===lvl;})[0][1].replace(/ /g,'')+'.csv';
     document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},3000);};
 }
+/* ---------- change one section's target (upload password; the password is never kept) ---------- */
+function openTargetEdit(g){if(!g)return;var o=g.rows[0],r=o.r,tg=TG[secKey(o.d,r)],act=Number(r[I.act])||0,month=S.r.data[o.d].mtMonth;
+  var cur=tg?tg.t:null,howTxt=!tg?'No target is fixed for this section yet.':tg.how==='e'?'Changed earlier on the dashboard.':tg.how==='s'?'Section target as given in the target list.':'Its share of the division target, by active consumers.';
+  var mon=(function(){var p=String(month).split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+p[1]-1]+' '+p[0];})();
+  var box=document.createElement('div');box.className='tedit';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Change section target');
+  box.innerHTML='<div class="tecard"><h3>Change section target</h3>'+
+    '<div class="tewho"><b>'+esc(PN(r[I.x]))+'</b><span>'+esc(PN(r[I.s]))+' · '+esc(PN(r[I.d]))+' · '+esc(PN(r[I.c]))+' Circle · '+esc(o.d)+'</span></div>'+
+    '<div class="tegrid"><div><span>Now</span><b>'+(cur==null?'Not fixed':lk(cur))+'</b></div><div><span>Active consumers</span><b>'+inr(act)+'</b></div><div><span>Per consumer now</span><b>'+(cur&&act?'₹ '+inr(cur*1e5/act):'-')+'</b></div></div>'+
+    '<p class="tehow">'+howTxt+(tg&&tg.how!=='d'&&tg.share!=null?' Its share of the division target would be '+lk(tg.share)+'.':'')+'</p>'+
+    '<label>New target for '+mon+' (₹ lakh)<input id="teT" type="number" inputmode="decimal" min="0" max="100000" step="0.01" value="'+(cur==null?'':cur.toFixed(2))+'"></label>'+
+    '<p class="tepc" id="tePc"></p>'+
+    '<label>Upload password<input id="teP" type="password" autocomplete="off" spellcheck="false"></label>'+
+    '<p class="temsg" id="teMsg" role="status"></p>'+
+    '<div class="tebtns"><button class="btn" id="teNo">Cancel</button><button class="btn solid" id="teGo">Save target</button></div></div>';
+  (document.fullscreenElement||document.body).appendChild(box);
+  var tI=box.querySelector('#teT'),pI=box.querySelector('#teP'),msg=box.querySelector('#teMsg'),go=box.querySelector('#teGo');
+  function pcLine(){var v=Number(tI.value);box.querySelector('#tePc').textContent=tI.value!==''&&isFinite(v)&&act?'That is ₹ '+inr(v*1e5/act)+' per active consumer. Sub division, division and circle targets will change by '+lk(v-(cur||0))+'.':'';}
+  tI.oninput=pcLine;pcLine();
+  function close(){pI.value='';box.remove();document.removeEventListener('keydown',key);}
+  function key(e){if(e.key==='Escape')close();}
+  document.addEventListener('keydown',key);
+  box.querySelector('#teNo').onclick=close;box.onclick=function(e){if(e.target===box)close();};
+  go.onclick=function(){var v=Number(tI.value);
+    if(tI.value===''||!isFinite(v)||v<0||v>100000){msg.textContent='Enter the target in ₹ lakh, from 0 to 1,00,000.';tI.focus();return;}
+    if(!pI.value){msg.textContent='Enter the upload password.';pI.focus();return;}
+    if(!(window.google&&google.script&&google.script.run)){msg.textContent='Saving is not possible here.';return;}
+    go.disabled=true;go.textContent='Saving...';msg.textContent='';
+    var req={password:pI.value,discom:o.d,month:month,circle:r[I.c],division:r[I.d],sub:r[I.s],section:r[I.x],target:Math.round(v*100)/100};pI.value='';
+    google.script.run.withSuccessHandler(function(res){
+        if(res&&res.ok){close();toast(res.message+' The dashboard is refreshing.',6000);load(S.r.period);}
+        else{go.disabled=false;go.textContent='Save target';msg.textContent=(res&&res.message)||'The target could not be saved. Nothing was changed.';pI.focus();}})
+      .withFailureHandler(function(){go.disabled=false;go.textContent='Save target';msg.textContent='Could not reach the dashboard. Nothing was changed. Try again.';})
+      .saveSectionTarget(req);};
+  setTimeout(function(){tI.focus();tI.select();},30);}
 /* ---------- Top & Bottom ---------- */
 var LVN={c:['Circle','Circles'],d:['Division','Divisions'],s:['Sub Division','Sub Divisions'],x:['Section','Sections']};
 function unitsAt(rows,lvl){return group(rows,lvl).map(function(g){g.tx=tgtOf(g.rows);return g;});}

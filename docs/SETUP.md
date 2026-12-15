@@ -47,3 +47,11 @@ The dashboard reads collection targets from the tab **Monthly_Targets** (made by
 - Sub Division, Division, Circle and DISCOM targets are the sums of their sections. Collected-of-target uses the collection of the sections that carry a target.
 - Names must be written the way the dashboard shows them. Uploads never change this tab. Edit it any time; the dashboard reads it on the next refresh.
 - The older division targets sent by the desktop app are still used for a month that has no row here.
+
+
+## Changing one section's target on the dashboard (v1.8)
+- Targets tab → Sections → **✎ Change** in the section's row. Enter the new monthly target (Rs lakh) and the **upload password**, then **Save target**.
+- The password is checked on the dashboard side exactly like an upload (same lockout after 5 wrong tries, logged in Upload_Log). It is never stored.
+- The change is written to `Monthly_Targets` as a *Section* row, with "Edited on the dashboard dd-mm-yyyy hh:mm (first: …)" in the last column, and an entry `TARGET EDITED` in `Upload_Log`.
+- Rule: a section row always wins. Every other section of the division keeps its share of the division target, worked out from active consumers on each report day. Sub division, division and circle targets are sums of their sections, so they change by themselves.
+- To undo a change, change it back (the first value is shown in the last column), or delete that row in `Monthly_Targets`.

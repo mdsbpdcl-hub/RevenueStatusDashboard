@@ -16,12 +16,15 @@ Object.keys(secs).forEach(d => {
     [rows[0][0], rows[0][0] + ' 11:45:19', rows.length, s(5), s(6), s(10), s(12), s(15), s(13), s(14), s(16), s(17), 'test', '1.5', '']]);
 });
 if (mt.length > 1) put('Monthly_Targets', mt);
+env.adminSetPassword('ALL', process.env.TEST_PW || 'test-pass');   // test password only
 const page = fs.readFileSync(path.join(__dirname, '../apps_script/Dashboard.html'), 'utf8').replace('<head>', `<head><script>
 window.google={script:{run:(function(){function R(ok,bad){this.ok=ok;this.bad=bad;}
 R.prototype.withSuccessHandler=function(f){return new R(f,this.bad);};R.prototype.withFailureHandler=function(f){return new R(this.ok,f);};
+R.prototype.saveSectionTarget=function(){var me=this;fetch('/api',{method:'POST',body:JSON.stringify({fn:'saveSectionTarget',args:[].slice.call(arguments)})}).then(function(r){return r.json();}).then(function(x){me.ok&&me.ok(x);});};
 R.prototype.getDashboard=function(){var me=this;fetch('/api',{method:'POST',body:JSON.stringify({fn:'getDashboard',args:[].slice.call(arguments)})}).then(function(r){return r.json();}).then(function(x){me.ok&&me.ok(x);}).catch(function(e){me.bad&&me.bad(e);});};
 return new R();})()}};</script>`);
 http.createServer((req, res) => {
+  if (req.url === '/_targets') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ mt: ss.getSheetByName('Monthly_Targets').data, log: (ss.getSheetByName('Upload_Log') ? ss.getSheetByName('Upload_Log').data : []) })); }
   if (req.url === '/api' && req.method === 'POST') {
     let b = ''; req.on('data', c => b += c); req.on('end', () => {
       const q = JSON.parse(b); let out;

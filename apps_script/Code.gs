@@ -47,7 +47,7 @@ var TEXT_COLS = { sections: 5, channels: 4, targets: 3, summary: 2 };   // leadi
 var LOG_TAB = 'Upload_Log';
 var LOG_HEAD = ['Time', 'Result', 'DISCOM', 'Period', 'Sections', 'Demand (Rs Lakh)', 'Collection (Rs Lakh)', 'Message', 'App Version', 'Files'];
 var STAGE = '~stage~', OLD = '~old~';
-var CONFIG_VERSION = '1.7';
+var CONFIG_VERSION = '1.8';
 // Monthly collection targets (Rs Lakh). Level = Section (target given per section) or Division (shared on the page
 // among the division's sections by active consumers). Edited by hand; uploads never write here.
 var MT_TAB = 'Monthly_Targets';
@@ -492,15 +492,74 @@ function getDashboard(period, code) {
 function readMonthlyTargets_(ss, month) {
   var out = {}, sh = ss.getSheetByName(MT_TAB);
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues().forEach(function (r) {
+  sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(function (r) {
     var m = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM') : String(r[1]).trim();
     var t = Number(r[7]);
     if (m !== month || r[7] === '' || !isFinite(t)) return;
     var d = String(r[0]).trim().toUpperCase(), lv = /^sec/i.test(String(r[2])) ? 'Section' : 'Division';
     function up(x) { return String(x == null ? '' : x).trim().toUpperCase(); }
-    (out[d] = out[d] || []).push([lv, up(r[3]), up(r[4]), up(r[5]), up(r[6]), t]);
+    (out[d] = out[d] || []).push([lv, up(r[3]), up(r[4]), up(r[5]), up(r[6]), t, /^edited on the dashboard/i.test(String(r[8] || '')) ? 'edited' : '']);
   });
   return out;
+}
+
+/**
+ * Called by the dashboard page: sets one section's monthly target after the upload password is checked
+ * (same password, lockout and log as an upload). The row goes into Monthly_Targets as a Section row; a section
+ * row always wins over its division's share. Sub division, division and circle targets are sums of their
+ * sections, so they change by themselves; the other sections of the division keep their share by active consumers.
+ * req: {password, discom, month (YYYY-MM), division, sub, section, target (Rs lakh)}
+ */
+function saveSectionTarget(req) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return fail_('BUSY', 'Another update is running. Try again in a minute. Nothing was changed.');
+  try {
+    req = req || {};
+    var props = PropertiesService.getScriptProperties();
+    var lockUntil = Number(props.getProperty('LOCK_UNTIL') || 0);
+    if (lockUntil > Date.now()) return fail_('LOCKED', 'Changes are locked for ' + Math.ceil((lockUntil - Date.now()) / 60000) +
+      ' more minute(s) after repeated wrong passwords. Nothing was changed.');
+    var d = String(req.discom || '').trim().toUpperCase(), month = String(req.month || '').trim(), raw = req.target;
+    if (DISCOMS.indexOf(d) < 0) return fail_('BAD_DISCOM', 'Unknown DISCOM. Nothing was changed.');
+    if (!/^\d{4}-\d{2}$/.test(month)) return fail_('BAD_MONTH', 'The month is not valid. Nothing was changed.');
+    var t = Number(raw);
+    if (raw === '' || raw == null || !isFinite(t) || t < 0 || t > 100000) return fail_('BAD_TARGET', 'The target must be an amount in Rs lakh from 0 to 1,00,000. Nothing was changed.');
+    t = round_(t, 2);
+    var pwErr = checkPassword_(String(req.password || ''), [d]);
+    if (pwErr) return pwErr;
+    function up(x) { return String(x == null ? '' : x).trim().toUpperCase(); }
+    var key = [up(req.division), up(req.sub), up(req.section)];
+    if (!key[0] || !key[2]) return fail_('BAD_SECTION', 'The section is not named. Nothing was changed.');
+    var ss = SpreadsheetApp.openById(SPREADSHEET_ID), found = null;
+    readRows_(ss, TAB.sections(d)).forEach(function (r) {
+      if (String(r[0]).slice(0, 7) === month && up(r[2]) === key[0] && up(r[3]) === key[1] && up(r[4]) === key[2]) found = r;
+    });
+    if (!found) return fail_('NO_SECTION', 'This section is not in the ' + d + ' figures for ' + month + '. Nothing was changed.');
+    ensureTargetsTab_(ss);
+    var sh = ss.getSheetByName(MT_TAB), n = sh.getLastRow(), vals = n > 1 ? sh.getRange(2, 1, n - 1, 9).getValues() : [], row = -1, old = null, oldSrc = '';
+    vals.forEach(function (r, i) {
+      var m = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM') : String(r[1]).trim();
+      if (up(r[0]) === d && m === month && /^sec/i.test(String(r[2])) && up(r[4]) === key[0] && up(r[5]) === key[1] && up(r[6]) === key[2]) {
+        row = i + 2; old = r[7]; oldSrc = String(r[8] || '');
+      }
+    });
+    var first = /^edited on the dashboard/i.test(oldSrc) ? ((oldSrc.match(/\(first: (.*)\)$/) || [])[1] || '') :
+      (old === null || old === '' ? 'division share' : round_(old, 2) + (oldSrc ? ' from ' + oldSrc : ''));
+    var stamp = Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH:mm');
+    var vals2 = [d, month, 'Section', String(found[1]), String(found[2]), String(found[3]), String(found[4]), t,
+      'Edited on the dashboard ' + stamp + (first ? ' (first: ' + first + ')' : '')];
+    var at = row > 0 ? row : sh.getLastRow() + 1;
+    sh.getRange(at, 1, 1, 7).setNumberFormat('@');
+    sh.getRange(at, 1, 1, 9).setValues([vals2]);
+    sh.getRange(at, 8).setNumberFormat('#,##0.00');
+    logUpload_('TARGET EDITED', d, month, '', '', '', String(found[4]) + ' (' + found[3] + ', ' + found[2] + '): ' +
+      (old === null || old === '' ? 'division share' : round_(old, 2)) + ' -> ' + t + ' Rs lakh', 'dashboard', '');
+    return { ok: true, message: 'Target of ' + found[4] + ' saved: Rs ' + t + ' lakh for ' + month + '.' };
+  } catch (err) {
+    return fail_('WRITE_FAILED', 'The target could not be saved (' + String(err && err.message || err).slice(0, 120) + '). Nothing was changed.');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function ensureTargetsTab_(ss) {
