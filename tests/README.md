@@ -27,3 +27,11 @@ node dash_server.js <sections.json> <monthly_targets.json> &        # real Code.
 node dash_e2e.js <out folder>                                       # opens the Targets view, downloads its tables, screenshots
 python3 dash_targets_check.py <sections.json> <monthly_targets.json> 2026-12 <out folder>   # independent recalculation
 ```
+
+# Top & Bottom view and PDF export
+
+```
+node dash_server.js <sections.json> <monthly_targets.json> &
+node tb_e2e.js <out folder> <node_modules with jspdf@2.5.1 and jspdf-autotable@3.8.2>   # exports all five PDFs
+python3 tb_check.py <sections.json> <monthly_targets.json> 2026-12 <out folder>         # recomputes every top/bottom list
+```
