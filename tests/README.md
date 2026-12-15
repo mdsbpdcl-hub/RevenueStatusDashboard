@@ -35,3 +35,7 @@ node dash_server.js <sections.json> <monthly_targets.json> &
 node tb_e2e.js <out folder> <node_modules with jspdf@2.5.1 and jspdf-autotable@3.8.2>   # exports all five PDFs
 python3 tb_check.py <sections.json> <monthly_targets.json> 2026-12 <out folder>         # recomputes every top/bottom list
 ```
+
+
+## Header PDF menu and full-screen circle view
+`node pres_e2e.js <out dir> <node_modules dir>` with `dash_server.js` running. Makes every PDF from the header menu (Bihar, one circle, and from the full-screen view), steps through every circle with the buttons, keys and list, switches to NBPDCL, and checks 390, 820 and 1920 px widths.
