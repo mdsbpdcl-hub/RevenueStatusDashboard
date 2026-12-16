@@ -1,7 +1,8 @@
 // Minimal Apps Script stand-in: runs the real Code.gs against an in-memory spreadsheet (for tests only).
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto');
-function makeEnv() {
-  const props = {}, sheets = [];
+function makeEnv(extra) {
+  const props = {}, sheets = [], triggers = [];
+  extra = extra || {};   // other spreadsheets by id: {id: {tabName: [[row], ...]}}
   function Sheet(name) {
     this.name = name; this.data = []; this.maxR = 1000; this.maxC = 26; this.protected = false;
   }
@@ -24,7 +25,9 @@ function makeEnv() {
       };
     }
   };
-  for (let i = 0; i < sheets.length; i++);
+  function extraSS(tabs) {
+    return { getSheetByName(n) { if (!tabs[n]) return null; const sh = new Sheet(n); sh.data = tabs[n].map(r => r.slice()); sh.maxR = Math.max(1000, sh.data.length); return sh; } };
+  }
   const ss = {
     getSheetByName(n) { return sheets.find(s => s.name === n) || null; },
     insertSheet(n) { if (this.getSheetByName(n)) throw new Error('exists ' + n); const s = new Sheet(n); sheets.push(s); return s; },
@@ -32,7 +35,7 @@ function makeEnv() {
   };
   const cacheStore = {};
   const env = {
-    SpreadsheetApp: { openById() { return ss; }, flush() { }, getUi() { throw new Error('no ui'); } },
+    SpreadsheetApp: { openById(id) { if (extra[id]) return extraSS(extra[id]); return ss; }, flush() { }, getUi() { throw new Error('no ui'); } },
     PropertiesService: { getScriptProperties() { return { getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }; } },
     LockService: { getScriptLock() { return { tryLock() { return true; }, releaseLock() { } }; } },
     CacheService: { getScriptCache() { return { putAll(m) { Object.assign(cacheStore, m); }, get(k) { return cacheStore[k] || null; }, getAll(ks) { const o = {}; ks.forEach(k => { if (k in cacheStore) o[k] = cacheStore[k]; }); return o; } }; } },
@@ -44,13 +47,15 @@ function makeEnv() {
     },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput(t) { return { text: t, setMimeType() { return this; } }; } },
     HtmlService: { XFrameOptionsMode: { DEFAULT: 1 }, createTemplateFromFile() { return { evaluate() { return { setTitle() { return this; }, addMetaTag() { return this; }, setXFrameOptionsMode() { return this; }, html: '<html>dashboard</html>' }; } }; } },
-    ScriptApp: { getService() { return { getUrl() { return 'http://localhost:8081/exec'; } }; } },
+    ScriptApp: { getService() { return { getUrl() { return 'http://localhost:8081/exec'; } }; },
+      WeekDay: { MONDAY: 'MONDAY' }, getProjectTriggers() { return triggers.map(t => ({ getHandlerFunction: () => t.fn })); },
+      newTrigger(fn) { const t = { fn }; const b = { timeBased() { return b; }, onWeekDay(d) { t.day = d; return b; }, atHour(h) { t.hour = h; return b; }, inTimezone() { return b; }, create() { triggers.push(t); return t; } }; return b; } },
     Session: { getEffectiveUser() { return { getEmail() { return 'owner@example.com'; } }; } },
     Logger: { log() { } }, console
   };
   vm.createContext(env);
   vm.runInContext(fs.readFileSync(__dirname + '/../apps_script/Code.gs', 'utf8'), env);
-  env._ss = ss; env._props = props; env._sheets = sheets;
+  env._ss = ss; env._props = props; env._sheets = sheets; env._triggers = triggers;
   return env;
 }
 module.exports = makeEnv;

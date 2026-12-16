@@ -39,3 +39,11 @@ python3 tb_check.py <sections.json> <monthly_targets.json> 2026-12 <out folder> 
 
 ## Header PDF menu and full-screen circle view
 `node pres_e2e.js <out dir> <node_modules dir>` with `dash_server.js` running. Makes every PDF from the header menu (Bihar, one circle, and from the full-screen view), steps through every circle with the buttons, keys and list, switches to NBPDCL, and checks 390, 820 and 1920 px widths.
+
+## Officer names and district map (v1.9)
+```
+node officers_test.js master.json hr.json sections.json officers_out.json [officers_tab.json]   # runs refreshOfficers() from Code.gs
+OFF_MASTER=master.json OFF_HR=hr.json node dash_server.js <sections.json> <monthly_targets.json> &
+node map_e2e.js <out dir>     # map, legend, district panel, officer lines on every full-screen circle, 390/820 px, NBPDCL
+```
+`master.json` / `hr.json` hold each tab as rows (first row = headings).

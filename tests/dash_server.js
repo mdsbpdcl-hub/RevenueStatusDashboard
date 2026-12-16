@@ -1,7 +1,8 @@
 // Test server for the dashboard page: the real Code.gs on an in-memory store, seeded with one day's figures and targets.
 // Usage: node dash_server.js <sections_json> <monthly_targets_json>
 const http = require('http'), fs = require('fs'), path = require('path'), makeEnv = require('./gas_mock.js');
-const env = makeEnv(), ss = env._ss;
+const offSrc = process.env.OFF_MASTER && process.env.OFF_HR ? { '1SEZbKHGZhO8Yc5A-6wvomph_fbmuagYvLcQhSwDhjXU': JSON.parse(fs.readFileSync(process.env.OFF_MASTER, 'utf8')), '1exxTr0e4LErCmuRSrRD0_1J25zVHPoK1shOcoPPJCSk': JSON.parse(fs.readFileSync(process.env.OFF_HR, 'utf8')) } : {};
+const env = makeEnv(offSrc), ss = env._ss;
 const secs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), mt = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
 const num = v => (v !== '' && v != null && !isNaN(v) ? Number(v) : v);
 const H = ['Period', 'Circle', 'Division', 'Sub Division', 'Section', 'Active Consumers', 'Smart Consumers', 'Non-Smart Consumers', 'Smart Billed', 'Non-Smart Billed', 'Total Billed', 'Billed Units', 'Current Assessment', 'Paying Consumers', 'Receipts', 'Collection', 'Channel Collection', 'Counter Collection', 'Channel Receipts'];
@@ -17,6 +18,7 @@ Object.keys(secs).forEach(d => {
 });
 if (mt.length > 1) put('Monthly_Targets', mt);
 env.adminSetPassword('ALL', process.env.TEST_PW || 'test-pass');   // test password only
+if (process.env.OFF_MASTER) console.log(env.refreshOfficers().message);
 const page = fs.readFileSync(path.join(__dirname, '../apps_script/Dashboard.html'), 'utf8').replace('<head>', `<head><script>
 window.google={script:{run:(function(){function R(ok,bad){this.ok=ok;this.bad=bad;}
 R.prototype.withSuccessHandler=function(f){return new R(f,this.bad);};R.prototype.withFailureHandler=function(f){return new R(this.ok,f);};

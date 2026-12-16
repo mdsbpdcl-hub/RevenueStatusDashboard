@@ -47,7 +47,7 @@ var TEXT_COLS = { sections: 5, channels: 4, targets: 3, summary: 2 };   // leadi
 var LOG_TAB = 'Upload_Log';
 var LOG_HEAD = ['Time', 'Result', 'DISCOM', 'Period', 'Sections', 'Demand (Rs Lakh)', 'Collection (Rs Lakh)', 'Message', 'App Version', 'Files'];
 var STAGE = '~stage~', OLD = '~old~';
-var CONFIG_VERSION = '1.8';
+var CONFIG_VERSION = '1.9';
 // Monthly collection targets (Rs Lakh). Level = Section (target given per section) or Division (shared on the page
 // among the division's sections by active consumers). Edited by hand; uploads never write here.
 var MT_TAB = 'Monthly_Targets';
@@ -485,7 +485,10 @@ function getDashboard(period, code) {
     data[d] = block;
   });
   var rules = JSON.parse(props.getProperty('RULES') || '{"excellent":1,"good":0.75,"average":0.5,"minRankConsumers":1000,"counterSources":["COUNTER"]}');
-  return { period: period, dates: dates, meta: meta, data: data, cols: SECTION_COLS, rules: rules };
+  var offKey = 'off_' + (props.getProperty('OFF_VERSION') || '0') + '_' + allowed.join('_');
+  var officers = cacheGet_(cache, offKey);
+  if (!officers) { officers = readOfficers_(ss, allowed) || []; if (officers.length) cachePut_(cache, offKey, officers); }
+  return { period: period, dates: dates, meta: meta, data: data, cols: SECTION_COLS, rules: rules, officers: officers };
 }
 
 /** Monthly_Targets rows of one month: {DISCOM: [[level, circle, division, sub, section, target]]} */
@@ -689,6 +692,165 @@ function createSettingsTabs() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Officer names (copied once a week from the HR and Master sheets)    */
+/* ------------------------------------------------------------------ */
+var OFF_TAB = 'Officers';
+var OFF_HEAD = ['Level', 'DISCOM', 'Master ID', 'Division ID', 'Circle ID', 'Name keys', 'Name', 'District', 'Officer', 'Charge', 'Since', 'From', 'Updated'];
+var OFF_SOURCES = { hr: '1exxTr0e4LErCmuRSrRD0_1J25zVHPoK1shOcoPPJCSk', master: '1SEZbKHGZhO8Yc5A-6wvomph_fbmuagYvLcQhSwDhjXU' };   // Script Properties OFF_HR_ID / OFF_MASTER_ID override
+
+function offKey_(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function offCanon_(s) {
+  var x = String(s == null ? '' : s).toUpperCase().replace(/URBAN/g, 'U').replace(/RURAL/g, 'R').replace(/[^A-Z0-9]/g, '');
+  return x.replace(/(U|R|E|W)(III|II|I)$/, function (m, a, b) { return a + { I: '1', II: '2', III: '3' }[b]; });
+}
+function offKeys_(r, cols) {
+  var o = {};
+  cols.forEach(function (c) { String(r[c] == null ? '' : r[c]).split('|').forEach(function (p) { var a = offKey_(p), b = offCanon_(p); if (a) o[a] = 1; if (b) o[b] = 1; }); });
+  return Object.keys(o);
+}
+function offTable_(ss, name) {
+  var sh = ss.getSheetByName(name);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var v = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues(), h = v[0].map(function (x) { return String(x).trim(); });
+  return v.slice(1).map(function (r) { var o = {}; h.forEach(function (k, i) { if (k) o[k] = r[i] instanceof Date ? r[i] : String(r[i] == null ? '' : r[i]).trim(); }); return o; })
+    .filter(function (o) { return o['Master ID'] || o['Cadre']; });
+}
+function offDate_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'dd-MM-yyyy');
+  var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[3] + '-' + m[2] + '-' + m[1];
+  m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) + '-' + m[3];   // HR dates are month/day/year
+  return String(v || '');
+}
+
+/** Reads the HR and Master sheets and rewrites the Officers tab. Also keeps a weekly run in place. */
+function refreshOfficers() {
+  var props = PropertiesService.getScriptProperties();
+  var hrSS = SpreadsheetApp.openById(props.getProperty('OFF_HR_ID') || OFF_SOURCES.hr);
+  var ms = SpreadsheetApp.openById(props.getProperty('OFF_MASTER_ID') || OFF_SOURCES.master);
+  var C = offTable_(ms, 'Circle'), D = offTable_(ms, 'Division'), SD = offTable_(ms, 'Subdivision'), SE = offTable_(ms, 'Section');
+  if (!C.length || !D.length || !SD.length || !SE.length) throw new Error('The Master sheet is missing its Circle, Division, Subdivision or Section list.');
+  var allNames = ['Name in HR', 'Standard Name', 'Name in Revenue', 'All variants', 'Name in Outage', 'Name in 1912', 'Name in Contacts'];
+  var cirIx = {}, divIx = {}, sdIx = {}, seIx = {}, seBy = {}, sdByDiv = {}, seByDiv = {};
+  C.forEach(function (r) { offKeys_(r, allNames).forEach(function (k) { if (!cirIx[r.Discom + '|' + k]) cirIx[r.Discom + '|' + k] = r['Master ID']; }); });
+  D.forEach(function (r) { offKeys_(r, allNames).forEach(function (k) { if (!divIx[r.Discom + '|' + k]) divIx[r.Discom + '|' + k] = r['Master ID']; }); });
+  SD.forEach(function (r) {
+    var ks = offKeys_(r, ['Name in HR', 'Standard Name', 'Name in Revenue', 'Name in Outage', 'Name in 1912']);
+    var c = offKey_(String(r['Name in Contacts'] || '').replace(/^(ESD|ESSD|ESS|ESC)\s+/i, '')); if (c) ks.push(c);
+    ks.forEach(function (k) { if (!sdIx[r['Division ID'] + '|' + k]) sdIx[r['Division ID'] + '|' + k] = r['Master ID']; });
+    (sdByDiv[r['Division ID']] = sdByDiv[r['Division ID']] || []).push(r);
+  });
+  SE.forEach(function (r) {
+    seBy[r['Master ID']] = r;
+    offKeys_(r, ['Name in HR', 'Standard Name', 'Name in Revenue', 'Name in 1912']).forEach(function (k) { if (!seIx[r['Division ID'] + '|' + k]) seIx[r['Division ID'] + '|' + k] = r['Master ID']; });
+    (seByDiv[r['Division ID']] = seByDiv[r['Division ID']] || []).push(r);
+  });
+  var closed = function (r) { return /^(Closed|Merged)/i.test(String(r.Status || '')); };
+
+  // current holders from the HR posts
+  var held = {}, seen = { C: 0, D: 0, S: 0, E: 0 }, lost = { C: 0, D: 0, S: 0, E: 0 };
+  [['Posts SBPDCL', 'SBPDCL'], ['Posts NBPDCL', 'NBPDCL']].forEach(function (t) {
+    offTable_(hrSS, t[0]).forEach(function (r) {
+      var cad = r.Cadre, ut = String(r['Unit Type'] || ''), pt = String(r['Post Title'] || ''), kind = '';
+      if (cad === 'ESE' && /^Electric Supply Circle/.test(ut) && /^ESE( \(Supply\)|\s+[A-Z])/.test(pt)) kind = 'C';
+      else if (cad === 'EEE' && /^Electric Supply Division/.test(ut) && /^EEE\s*(,|$)/.test(pt)) kind = 'D';
+      else if (cad === 'AEE' && /^Electric Supply Division/.test(ut) && /^AEE \(Supply\)/.test(pt)) kind = 'S';
+      else if (cad === 'JEE' && /^Electric Supply Section/.test(ut) && /^JEE \(Supply\)/.test(pt)) kind = 'E';
+      if (!kind) return;
+      seen[kind]++;
+      var id = '', dv = '';
+      if (kind === 'C') id = cirIx[t[1] + '|' + offKey_(r.Circle)] || cirIx[t[1] + '|' + offCanon_(r.Circle)] || '';
+      else {
+        dv = divIx[t[1] + '|' + offKey_(r.Division)] || divIx[t[1] + '|' + offCanon_(r.Division)] || '';
+        if (dv && kind === 'D') id = dv;
+        else if (dv && kind === 'S') {
+          id = sdIx[dv + '|' + offKey_(r['Sub-Division'])] || '';
+          if (!id && r['Employee ID']) { var a = (sdByDiv[dv] || []).filter(function (x) { return x['AEE Emp ID'] === r['Employee ID']; }); if (a.length === 1) id = a[0]['Master ID']; }
+        } else if (dv) {
+          id = seIx[dv + '|' + offKey_(r.Section)] || '';
+          if (!id && r['Employee ID']) { var b = (seByDiv[dv] || []).filter(function (x) { return x['JEE Emp ID'] === r['Employee ID']; }); if (b.length === 1) id = b[0]['Master ID']; }
+          if (!id) {
+            var hn = offKey_(r.Section), c2 = {};
+            if (hn.length >= 4) (seByDiv[dv] || []).forEach(function (x) {
+              if (closed(x)) return;
+              if (offKeys_(x, ['Name in HR', 'Standard Name', 'Name in Revenue']).some(function (n) { return n.length >= 4 && (n.indexOf(hn) >= 0 || hn.indexOf(n) >= 0); })) c2[x['Master ID']] = 1;
+            });
+            if (Object.keys(c2).length === 1) id = Object.keys(c2)[0];
+          }
+        }
+      }
+      if (!id) { lost[kind]++; return; }
+      (held[id] = held[id] || []).push(r);
+    });
+  });
+  var rankOf = function (r) {
+    if (String(r['Post Status']) !== 'Filled' || !r['Officer Name (from Employees)']) return 9;
+    var c = String(r['Charge Type'] || '');
+    return c === 'Regular' || !c ? 0 : /Executive/i.test(c) ? 1 : 2;
+  };
+  var holder = function (id, fbName) {
+    var list = (held[id] || []).slice().sort(function (a, b) { return rankOf(a) - rankOf(b); });
+    if (list.length && rankOf(list[0]) < 9) {
+      var h = list[0], ch = String(h['Charge Type'] || '');
+      return [h['Officer Name (from Employees)'], ch === 'Regular' ? '' : ch, offDate_(h['Holder Since']), 'HR'];
+    }
+    if (fbName && /vacant/i.test(fbName)) return ['', 'Vacant', '', 'Master'];
+    if (fbName) return [fbName, '', '', 'Master'];
+    if (list.length) return ['', 'Vacant', '', 'HR'];
+    return ['', '', '', ''];
+  };
+  var follow = function (id) {
+    var guard = 0;
+    while (seBy[id] && guard++ < 10) { var m = String(seBy[id].Status || '').match(/Merged into (SE-[A-Z]{2}-\d+)/); if (!m || !seBy[m[1]]) break; id = m[1]; }
+    return id;
+  };
+  var now = Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH:mm'), out = [];
+  var revNames = ['Name in Revenue', 'Standard Name', 'All variants'];
+  C.forEach(function (r) { out.push(['Circle', r.Discom, r['Master ID'], '', r['Master ID'], '|' + offKeys_(r, revNames).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], ''), [now])); });
+  D.forEach(function (r) { out.push(['Division', r.Discom, r['Master ID'], r['Master ID'], r['Circle ID'], '|' + offKeys_(r, revNames).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], r['EEE Name']), [now])); });
+  SD.forEach(function (r) { out.push(['Sub Division', r.Discom, r['Master ID'], r['Division ID'], r['Circle ID'], '|' + offKeys_(r, ['Name in Revenue', 'Standard Name']).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], r['AEE Name']), [now])); });
+  SE.slice().sort(function (a, b) { return closed(a) - closed(b); }).forEach(function (r) {
+    var t = seBy[follow(r['Master ID'])];
+    out.push(['Section', r.Discom, r['Master ID'], r['Division ID'], r['Circle ID'], '|' + offKeys_(r, ['Name in Revenue', 'Standard Name']).join('|') + '|', r['Standard Name'], t.District || r.District || '']
+      .concat(holder(t['Master ID'], t['JEE Name']), [now]));
+  });
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), sh = ss.getSheetByName(OFF_TAB) || ss.insertSheet(OFF_TAB);
+  var old = sh.getLastRow();
+  sh.getRange(1, 1, 1, OFF_HEAD.length).setValues([OFF_HEAD]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  sh.getRange(2, 1, out.length, OFF_HEAD.length).setNumberFormat('@').setValues(out);
+  if (old > out.length + 1) sh.getRange(out.length + 2, 1, old - out.length - 1, OFF_HEAD.length).setValues(
+    Array.apply(null, Array(old - out.length - 1)).map(function () { return OFF_HEAD.map(function () { return ''; }); }));
+  props.setProperty('OFF_VERSION', String(Date.now()));
+  ensureOfficerTrigger_();
+  var msg = 'Officer names updated: ' + out.length + ' offices. Posts not placed: ' + lost.C + ' ESE, ' + lost.D + ' EEE, ' + lost.S + ' AEE, ' + lost.E + ' JEE.';
+  Logger.log(msg);
+  return { ok: true, rows: out.length, seen: seen, lost: lost, message: msg };
+}
+
+/** One run every Monday morning (created on the first manual run). */
+function ensureOfficerTrigger_() {
+  try {
+    var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'refreshOfficers'; });
+    if (!has) ScriptApp.newTrigger('refreshOfficers').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(6).inTimezone(TZ).create();
+  } catch (e) { Logger.log('Weekly run not set: ' + e); }
+}
+
+function refreshOfficersFromMenu() {
+  var r = refreshOfficers();
+  try { SpreadsheetApp.getUi().alert(r.message + '\n\nThis now also runs by itself every Monday morning.'); } catch (e) { }
+}
+
+/** Officers rows for the dashboard (only the DISCOMs this viewer may see). */
+function readOfficers_(ss, allowed) {
+  var sh = ss.getSheetByName(OFF_TAB);
+  if (!sh || sh.getLastRow() < 2) return null;
+  var v = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues();
+  return v.filter(function (r) { return r[0] && allowed.indexOf(String(r[1])) >= 0; })
+    .map(function (r) { return [{ Circle: 'C', Division: 'D', 'Sub Division': 'S', Section: 'E' }[String(r[0])] || '', String(r[1]), String(r[2]), String(r[3]), String(r[4]), String(r[5]), String(r[7]), String(r[8]), String(r[9]), offDate_(r[10])]; })
+    .filter(function (r) { return r[0]; });
+}
+
+/* ------------------------------------------------------------------ */
 /* Admin (spreadsheet menu)                                            */
 /* ------------------------------------------------------------------ */
 function onOpen() {
@@ -699,6 +861,7 @@ function onOpen() {
     .addItem('Unlock uploads now', 'unlockNow')
     .addItem('Remove leftover temporary tabs', 'removeLeftoverTabs')
     .addItem('Create settings tabs (for the browser upload page)', 'createSettingsTabs')
+    .addItem('Update officer names now (also runs every Monday)', 'refreshOfficersFromMenu')
     .addToUi();
 }
 
