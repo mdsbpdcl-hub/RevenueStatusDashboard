@@ -53,3 +53,10 @@ node map_e2e.js <out dir>     # map, legend, district panel, officer lines on ev
 node dash_server.js sections_1216.json mt_with_section_list.json &
 node notarget_e2e.js <out dir>   # "Without target" filter; sets one per consumer and one with no active consumers (fixed)
 ```
+
+## Revenue progress review PDF
+```
+node dash_server.js sections_two_dates.json monthly_targets.json &   # e.g. 09-12 and 16-12 reports
+node pr_e2e.js <out dir>     # makes the progress review for Bihar and for Purnea circle
+```
+The comparison report is the latest one at least 7 days earlier in the same month (else the first of the month); none on the first report of a month.

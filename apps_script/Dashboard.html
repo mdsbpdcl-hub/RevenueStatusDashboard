@@ -1141,10 +1141,25 @@ function pf(x){return x==null||!isFinite(x)?'-':(x*100).toFixed(1)+'%';}
 function exportPdf(kind,btn,circle){
   var old=btn?btn.innerHTML:'';if(btn){btn.disabled=true;btn.textContent='Preparing PDF...';}
   function done(){if(btn){btn.disabled=false;btn.innerHTML=old;}}
-  loadPdfLib(function(){var keep=[S.circle,S.div,S.sub];if(circle!=null){S.circle=circle;S.div=S.sub='';}
-      try{buildPdf(kind);}catch(e){console.error(e);toast('The PDF could not be made.');}
-      finally{S.circle=keep[0];S.div=keep[1];S.sub=keep[2];}done();},
+  loadPdfLib(function(){var keep=[S.circle,S.div,S.sub];
+      function go(){if(circle!=null){S.circle=circle;S.div=S.sub='';}
+        try{buildPdf(kind);}catch(e){console.error(e);toast('The PDF could not be made.');}
+        finally{S.circle=keep[0];S.div=keep[1];S.sub=keep[2];PRB=null;}done();}
+      if(kind!=='pr')return go();
+      var bp=prBaseDate(S.r.period);PRB=null;if(!bp||!(window.google&&google.script&&google.script.run))return go();
+      if(btn)btn.textContent='Getting last week\'s figures...';
+      google.script.run.withSuccessHandler(function(r){try{if(r&&r.data&&r.period===bp)PRB=prSnap(r);}catch(e){console.error(e);PRB=null;}go();})
+        .withFailureHandler(function(){PRB=null;go();}).getDashboard(bp,S.code||store('rcd_code')||null);},
     function(){done();toast('Could not make the PDF: check the internet connection and try again.');});}
+/* progress review: the report about a week before (same month), and its figures for the scope on the page */
+var PRB=null;
+function dShift(p,n){var q=String(p).split('-'),d=new Date(+q[0],+q[1]-1,+q[2]+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function prBaseDate(p){var m=String(p).slice(0,7),lim=dShift(p,-7),c=(S.r.dates||[]).slice().sort().filter(function(d){return d<p&&d.slice(0,7)===m;});
+  if(!c.length)return null;var w=c.filter(function(d){return d<=lim;});return w.length?w[w.length-1]:c[0];}
+function prSnap(r){var keep=S.r,kTG=TG,kTGI=TGI;S.r=r;
+  try{buildTargets();var rows=rowsIn(),out={date:r.period,a:agg(rows),tx:tgtOf(rows),mp:monthPassed(),lv:{}};
+    ['c','d','s','x'].forEach(function(l){out.lv[l]={};unitsAt(rows,l).forEach(function(g){out.lv[l][g.k]={a:g.a,tx:g.tx};});});return out;}
+  finally{S.r=keep;TG=kTG;TGI=kTGI;}}
 /* PDF look: Review Report style. Light colours only, Times, A4 portrait (wide tables on landscape pages),
    pale-blue title band with a gold line, six summary tiles, pale-blue section headings, pale-blue table heads,
    grey cell borders with a dark outer border, total row first, status written in its light colour. */
@@ -1153,10 +1168,10 @@ var PC={ink:[29,36,51],navy:[22,41,77],bar:[31,78,154],band:[234,241,251],bandLi
   tot:[232,240,251],top:[234,248,240],topT:[26,138,76],bot:[255,240,238],botT:[184,53,43]};
 var PST={'Ahead':[[26,138,76],[234,248,240]],'Behind':[[184,53,43],[255,240,238]],'No target':[[107,115,133],[244,245,248]],'Excellent':[[26,138,76],[234,248,240]],'Good':[[46,125,50],[240,248,234]],'Average':[[154,100,0],[255,247,228]],'Poor':[[184,53,43],[255,240,238]],
   'No Billing':[[107,115,133],[244,245,248]],'Negative Demand':[[107,115,133],[244,245,248]]};
-var PDF_KINDS=[['cr','Circle by circle review','Overview, then one part per circle'],['c','Circle-wise review','Circle table with top and bottom 5'],
+var PDF_KINDS=[['pr','Revenue progress review','This week against last week, in review report form'],['cr','Circle by circle review','Overview, then one part per circle'],['c','Circle-wise review','Circle table with top and bottom 5'],
   ['d','Division-wise review','Division table with top and bottom 5'],['s','Sub Division-wise review','Within each circle, then the full table'],
   ['x','Section-wise review','Within each circle, then the full table'],['tb','Top and bottom lists','Every level, and within each circle']];
-var PDF_TITLE={cr:'Circle by circle review',c:'Circle-wise review',d:'Division-wise review',s:'Sub Division-wise review',x:'Section-wise review',tb:'Top and bottom units'};
+var PDF_TITLE={pr:'Revenue progress review',cr:'Circle by circle review',c:'Circle-wise review',d:'Division-wise review',s:'Sub Division-wise review',x:'Section-wise review',tb:'Top and bottom units'};
 function buildPdf(kind){
   var JS=window.jspdf.jsPDF,doc=new JS({orientation:'portrait',unit:'pt',format:'a4'}),M=36,MB=46;
   var rows=rowsIn(),a=agg(rows),tx=tgtOf(rows),mp=monthPassed(),scope=scopeName(),metric=(S.tbM==='t'&&tx)?'t':'e';
@@ -1165,6 +1180,7 @@ function buildPdf(kind){
   var nw=new Date(),made=nw.getDate()+' '+MON[nw.getMonth()]+' '+nw.getFullYear()+', '+('0'+nw.getHours()).slice(-2)+':'+('0'+nw.getMinutes()).slice(-2);
   var ds=Object.keys(S.r.data),path=[ds.length>1?'Bihar':ds[0]].concat(S.discom!=='ALL'&&ds.length>1?[S.discom]:[]).concat(S.circle?[PN(S.circle)+' Circle']:[]).concat(S.div?[PN(S.div)]:[]).concat(S.sub?[PN(S.sub)]:[]).join(' > ');scope=PN(scope);
   var mname={e:'collection efficiency',t:'collected of monthly target'};
+  function dmy2(p){var q=String(p).split('-');return q[2]+'.'+q[1]+'.'+q[0];}
   function W(){return doc.internal.pageSize.getWidth();}function H(){return doc.internal.pageSize.getHeight();}function TW(){return W()-2*M;}
   var y=M,portraitNext=false;
   function rgb(c,k){if(k==='f')doc.setFillColor(c[0],c[1],c[2]);else if(k==='d')doc.setDrawColor(c[0],c[1],c[2]);else doc.setTextColor(c[0],c[1],c[2]);}
@@ -1177,7 +1193,7 @@ function buildPdf(kind){
     rgb(PC.gold,'d');doc.setLineWidth(2);doc.line(M,y+h+2.5,M+w,y+h+2.5);
     font('normal',9.5);rgb([45,59,85]);doc.text('Bihar Revenue Collection',M+10,y+14);doc.text('Made on '+made,M+w-10,y+14,{align:'right'});
     var t=fit('Revenue collection: '+PDF_TITLE[kind],w-20,17,12,'bold');rgb(PC.navy);doc.text(t,M+10,y+36);
-    var st=fit(path+'   ·   Figures as on '+asOn+(tx?'   ·   '+monF+' target, day '+mp.d+' of '+mp.days:''),w-20,10.8,8.5);rgb(PC.ink);doc.text(st,M+10,y+55);
+    var st=fit(kind==='pr'?path+'   ·   Status as on '+dmy2(S.r.period)+(PRB?'   ·   Progress this week: '+dmy2(PRB.date)+' to '+dmy2(S.r.period):''):path+'   ·   Figures as on '+asOn+(tx?'   ·   '+monF+' target, day '+mp.d+' of '+mp.days:''),w-20,10.8,8.5);rgb(PC.ink);doc.text(st,M+10,y+55);
     y+=h+16;}
   function tiles(x,t){var gp=6,w=(TW()-5*gp)/6,h=58;
     var it=[['Demand (Rs lakh)',nf(x.dem,2),[47,109,181]],['Collection (Rs lakh)',nf(x.col,2),[46,139,87]],['Collection efficiency',pf(x.eff),[192,57,43],(PST[x.band]||[PC.ink])[0],'('+nf(x.col,2)+' of '+nf(x.dem,2)+')']];
@@ -1204,7 +1220,7 @@ function buildPdf(kind){
       styles:{font:'times',fontSize:10.2,cellPadding:{top:4,bottom:4,left:4.5,right:4.5},lineColor:PC.grid,lineWidth:.7,textColor:PC.ink,valign:'middle',overflow:'linebreak'},
       headStyles:{fillColor:PC.head,textColor:PC.navy,fontStyle:'bold',halign:'center',valign:'middle',lineColor:PC.grid,lineWidth:.7,fontSize:10},
       alternateRowStyles:{fillColor:PC.alt},rowPageBreak:'avoid'};
-    Object.keys(opt).forEach(function(k){if(['totalFirst','statusCol','didParseCell','fitCols','pctCols','smallCols','fitAll'].indexOf(k)<0)o[k]=opt[k];});
+    Object.keys(opt).forEach(function(k){if(['totalFirst','statusCol','didParseCell','didDrawCell','fitCols','pctCols','smallCols','fitAll'].indexOf(k)<0)o[k]=opt[k];});
     o.didParseCell=function(d){if(opt.totalFirst&&d.section==='body'&&d.row.index===0){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=PC.tot;d.cell.styles.textColor=PC.ink;}
       if(opt.statusCol!=null&&d.section==='body'&&d.column.index===opt.statusCol){var c=PST[d.cell.raw];if(c){d.cell.styles.textColor=c[0];d.cell.styles.fillColor=c[1];d.cell.styles.fontStyle='bold';}}
       if(opt.fitCols&&d.section==='body'&&opt.fitCols[d.column.index]){var cw=opt.fitCols[d.column.index]-8,txt=String(d.cell.raw==null?'':d.cell.raw),st=d.cell.styles.fontStyle||'normal',fs=d.cell.styles.fontSize||10.2;
@@ -1217,6 +1233,7 @@ function buildPdf(kind){
     o.willDrawCell=function(d){if(d.cell.pct){d.cell.pctBold=d.cell.styles.fontStyle==='bold';d.cell.pctCol=d.cell.styles.textColor;d.cell.text=[];}};
     o.didDrawCell=function(d){if(d.cell.pct){var c=d.cell,cx=c.x+c.width/2,cy=c.y+c.height/2;font(c.pctBold?'bold':'normal',10.2);var tc=c.pctCol||PC.ink;doc.setTextColor(tc[0]||0,tc[1]||0,tc[2]||0);doc.text(c.pct[0],cx,cy-1.6,{align:'center'});
         font('normal',8.4);rgb(PC.muted);doc.text(c.pct[1],cx,cy+8.6,{align:'center'});}
+      if(opt.didDrawCell)opt.didDrawCell(d);
       var pg=doc.internal.getCurrentPageInfo().pageNumber,b=box[pg]||(box[pg]={x0:1e9,x1:-1e9,y0:1e9,y1:-1e9}),c=d.cell;
       b.x0=Math.min(b.x0,c.x);b.x1=Math.max(b.x1,c.x+c.width);b.y0=Math.min(b.y0,c.y);b.y1=Math.max(b.y1,c.y+c.height);};
     doc.autoTable(o);var cur=doc.internal.getCurrentPageInfo().pageNumber;
@@ -1279,9 +1296,92 @@ function buildPdf(kind){
     small('Sub Divisions','amounts in Rs lakh',80);compactTable(sb,'s','Division',function(u){return u.div;},g.a,g.tx);
     var xs=unitsAt(g.rows,'x');small('Sections: top and bottom 5 by '+mname[metric],ranked(xs)+' ranked',66+Math.min(10,ranked(xs))*28);groupTable(xs,'x',5);}
   /* ---- build ---- */
-  titleBand();tiles(a,tx);
+  /* ---- progress review (review report form): this report against the one about a week before ---- */
+  function prBuild(){var B=PRB,Y={fill:[255,252,238],bar:[226,194,103]},GRN=[205,239,214],BLU=[31,111,209],BLUd=[15,74,153],RED=[242,163,154];
+    var lv1=S.sub?'x':S.div?'s':S.circle?'d':'c',lv2=lv1==='c'?'d':lv1==='d'?'s':'x';
+    var bTx=B&&B.tx,bA=B&&B.a,hasT=!!(tx&&tx.t>0),pts=function(n,o){return n==null||o==null?'-':((n-o)*100>=0?'+':'')+((n-o)*100).toFixed(1)+' points';};
+    /* four KPI cells */
+    var gw=8,kw=(TW()-3*gw)/4,kh=62,ks=[];
+    if(hasT){ks=[['Monthly target (Rs lakh)',nf(tx.t,2),[47,109,181],monF],['Collected of target',pf(tx.ach),[122,101,194],bTx?pts(tx.ach,bTx.ach)+' this week, from '+pf(bTx.ach):'day '+mp.d+' of '+mp.days],
+      ['Collected this week (Rs lakh)',B?nf(tx.col-(bTx?bTx.col:bA.col),2):'-',[46,139,87],B?nf(bTx?bTx.col:bA.col,2)+' to '+nf(tx.col,2):'no earlier report this month'],
+      ['Left to collect (Rs lakh)',nf(tx.bal,2),[192,57,43],nf(tx.bal/Math.max(1,mp.days-mp.d),2)+' a day for '+(mp.days-mp.d)+' days']];}
+    else{ks=[['Demand (Rs lakh)',nf(a.dem,2),[47,109,181],asOn],['Collection efficiency',pf(a.eff),[122,101,194],B?pts(a.eff,bA.eff)+' this week, from '+pf(bA.eff):''],
+      ['Collected this week (Rs lakh)',B?nf(a.col-bA.col,2):'-',[46,139,87],B?nf(bA.col,2)+' to '+nf(a.col,2):''],['Collection gap (Rs lakh)',nf(a.gap,2),[192,57,43],'']];}
+    need(kh+12);ks.forEach(function(k,i){var x0=M+i*(kw+gw);doc.setFillColor(255,255,255);rgb(PC.grid,'d');doc.setLineWidth(1);doc.rect(x0,y,kw,kh,'FD');rgb(k[2],'f');doc.rect(x0,y,kw,3.2,'F');
+      var l=fit(k[0],kw-14,10,7.5);rgb(PC.muted);doc.text(l,x0+7,y+17);var v=fit(k[1],kw-14,15,10,'bold');rgb(PC.ink);doc.text(v,x0+7,y+38);
+      if(k[3]){var sm=fit(k[3],kw-14,9,7);rgb(PC.muted);doc.text(sm,x0+7,y+53);}});y+=kh+14;
+    /* three headline bars: last week light green, this week blue, to scale */
+    var hb=[];if(hasT)hb.push(['Collected of target',bTx?bTx.ach:null,tx.ach,1]);hb.push(['Collection efficiency',bA?bA.eff:null,a.eff,Math.max(1,a.eff||0,bA?bA.eff||0:0)]);hb.push(['Month passed',B?B.mp.f:null,mp.f,1]);
+    var bw=(TW()-2*gw)/3,bh=84;need(bh+14);
+    hb.forEach(function(k,i){var x0=M+i*(bw+gw),old=k[1],now=k[2]||0,sc=k[3];doc.setFillColor(255,255,255);rgb(PC.grid,'d');doc.setLineWidth(1);doc.rect(x0,y,bw,bh,'FD');
+      font('normal',10.5);rgb(PC.ink);doc.text(k[0],x0+8,y+16);font('bold',12.5);doc.text(pf(now),x0+bw-8,y+16,{align:'right'});
+      var tx0=x0+8,tw=bw-16,ty=y+36,th=10,f=function(v){return Math.max(0,Math.min(1,(v||0)/sc))*tw;};
+      doc.setFillColor(244,245,248);rgb([190,196,205],'d');doc.setLineWidth(.6);doc.rect(tx0,ty,tw,th,'FD');
+      if(old!=null&&now>=old){rgb(GRN,'f');doc.rect(tx0,ty,f(old),th,'F');rgb(BLU,'f');rgb(BLUd,'d');doc.setLineWidth(.5);if(f(now)-f(old)>0.3)doc.rect(tx0+f(old),ty,f(now)-f(old),th,'FD');
+        var mid=tx0+(f(old)+f(now))/2,lab='+'+((now-old)*100).toFixed(1)+' this week';font('bold',8.2);var lw=doc.getTextWidth(lab),lx=Math.max(tx0,Math.min(tx0+tw-lw,mid-lw/2));rgb(BLUd);doc.text(lab,lx,ty-4.5);
+        rgb(BLUd,'f');doc.triangle(mid-2.5,ty-3,mid+2.5,ty-3,mid,ty-0.4,'F');}
+      else{rgb(old!=null?RED:GRN,'f');doc.rect(tx0,ty,f(now),th,'F');}
+      rgb(PC.grid,'d');doc.setLineWidth(.6);doc.rect(tx0,ty,tw,th);
+      var bx=y+54,bt=old==null?'No earlier report this month':(now>=old?'+':'')+((now-old)*100).toFixed(1)+' points this week ('+pf(old)+' to '+pf(now)+')';
+      doc.setFillColor(255,251,234);rgb([184,134,11],'d');doc.setLineWidth(.7);doc.setLineDashPattern([1,1.6],0);doc.rect(x0+8,bx,bw-16,20,'FD');doc.setLineDashPattern([],0);
+      rgb(BLU,'f');doc.rect(x0+14,bx+7,6,6,'F');var bt2=fit(bt,bw-40,9.2,7);rgb(PC.ink);doc.text(bt2,x0+25,bx+13.3);});
+    y+=bh+16;
+    if(!B)note('There is no earlier report in '+monF+', so this report shows the position only. Weekly changes appear from the second report of the month.');
+    /* 1. progress during the week */
+    var g1=unitsAt(rows,lv1).sort(hasT?byAch:function(x2,y2){return (y2.a.eff||0)-(x2.a.eff||0);});
+    var bOf=function(l,g){return B&&B.lv[l]?B.lv[l][g.k]:null;};
+    heading('1. Progress during the week'+(B?' ('+dmy2(B.date)+' to '+dmy2(S.r.period)+')':'')+'  ·  amounts in Rs lakh',150);
+    var cnow=function(x){return x.tx&&hasT?x.tx.col:x.a.col;},pnow=function(x){return hasT?(x.tx?x.tx.ach:null):x.a.eff;};
+    var body1=[[ '', 'Total', hasT?nf(tx.t,2):'-', B?nf(hasT&&bTx?bTx.col:bA.col,2):'-', nf(hasT?tx.col:a.col,2), B?nf((hasT?tx.col:a.col)-(hasT&&bTx?bTx.col:bA.col),2):'-', B?pf(hasT?(bTx?bTx.ach:null):bA.eff):'-', pf(hasT?tx.ach:a.eff), B?pts(hasT?tx.ach:a.eff,hasT?(bTx?bTx.ach:null):bA.eff).replace(' points',''):'-', paceOf(tx)]];
+    g1.forEach(function(g,i){var b=bOf(lv1,g),bc=b?(hasT&&b.tx?b.tx.col:b.a.col):null,bp=b?(hasT?(b.tx?b.tx.ach:null):b.a.eff):null;
+      body1.push([i+1,PN(g.name)+(lv1!=='c'?'':'  ('+g.d+')'),g.tx?nf(g.tx.t,2):'Not fixed',bc==null?'-':nf(bc,2),nf(cnow(g),2),bc==null?'-':nf(cnow(g)-bc,2),pf(bp),pf(pnow(g)),bp==null?'-':pts(pnow(g),bp).replace(' points',''),paceOf(g.tx)]);});
+    var pl=hasT?'Of target':'Efficiency';
+    table({head:[['No.',LVN[lv1][0],'Target','Collected\n'+(B?dmy2(B.date):'before'),'Collected\n'+dmy2(S.r.period),'This\nweek',pl+'\n'+(B?dmy2(B.date):'before'),pl+'\n'+dmy2(S.r.period),'Change\n(points)','Pace']],body:body1,totalFirst:true,statusCol:9,
+      fitAll:true,columnStyles:{0:{cellWidth:24,halign:'center'},1:{fontStyle:'bold'},2:{halign:'center',cellWidth:64},3:{halign:'center',cellWidth:58},4:{halign:'center',cellWidth:58},5:{halign:'center',cellWidth:54},6:{halign:'center',cellWidth:50},7:{halign:'center',cellWidth:50},8:{halign:'center',cellWidth:46},9:{halign:'center',cellWidth:50}},
+      fitCols:{1:120},headStyles:{fillColor:PC.head,textColor:PC.navy,fontStyle:'bold',halign:'center',valign:'middle',lineColor:PC.grid,lineWidth:.7,fontSize:9.2},
+      didParseCell:function(d){if(d.section==='head'&&(d.column.index===5)){d.cell.styles.fillColor=[255,245,214];d.cell.styles.textColor=PC.ink;}
+        if(d.section==='body'&&(d.column.index===5||d.column.index===8)&&d.row.index>0){var v=Number(String(d.cell.raw).replace(/[^0-9.\-]/g,''));if(String(d.cell.raw)!=='-'&&v>0){d.cell.styles.fillColor=Y.fill;d.cell.styles.fontStyle='bold';}}
+        if(d.section==='body'&&d.column.index===7)d.cell.styles.fontStyle='bold';}});
+    var noT=hasT?rows.filter(function(o){return !TG[secKey(o.d,o.r)];}):[];
+    note('Shaded cells: collection added this week. '+(hasT?'Of target is the share of the '+monF+' target collected so far; ':'')+'Pace compares it with the share of the month passed (day '+mp.d+' of '+mp.days+' is '+pf(mp.f)+').'+
+      (noT.length?' Collected counts sections that have a target; the '+noT.length+' sections without a target have collected Rs '+nf(a.col-tx.col,2)+' lakh this month (all sections: Rs '+nf(a.col,2)+' lakh).':''));
+    /* 2. collected against due by today */
+    if(hasT){heading('2. Collected against due by today  ·  amounts in Rs lakh',150);
+      font('normal',9.6);need(18);rgb(GRN,'f');doc.rect(M,y,9,7,'F');rgb(PC.ink);doc.text('collected',M+13,y+6.5);rgb(RED,'f');doc.rect(M+68,y,9,7,'F');doc.text('short of due by today (pro-rata, day '+mp.d+' of '+mp.days+')',M+81,y+6.5);y+=14;
+      var body2=[],src2=[{n:'Total',t:tx}].concat(g1.map(function(g){return {n:PN(g.name),t:g.tx};}));
+      src2.forEach(function(u,i){var t=u.t,due=t?t.t*mp.f:0;body2.push([i?i:'',u.n,t?nf(due,2):'-',t?'':'No target fixed',t?nf(Math.max(0,due-t.col),2):'-',t?nf(t.bal/Math.max(1,mp.days-mp.d),2):'-']);});
+      var BW=200;
+      table({head:[['No.',LVN[lv1][0],'Due by today','Collected against due','Short of due','Needed a day\nto finish']],body:body2,totalFirst:true,
+        columnStyles:{0:{cellWidth:26,halign:'center'},1:{fontStyle:'bold'},2:{halign:'center',cellWidth:62},3:{cellWidth:BW,minCellHeight:30},4:{halign:'center',cellWidth:62},5:{halign:'center',cellWidth:66}},fitCols:{1:110},
+        didDrawCell:function(d){if(d.section!=='body'||d.column.index!==3)return;var t=src2[d.row.index].t;if(!t||!(t.t>0))return;var due=t.t*mp.f,c=d.cell,bx=c.x+6,bw2=c.width-12,by=c.y+5,share=due>0?Math.min(1,t.col/due):1;
+          rgb(RED,'f');doc.rect(bx,by,bw2,7,'F');rgb(GRN,'f');doc.rect(bx,by,bw2*share,7,'F');rgb(PC.grid,'d');doc.setLineWidth(.4);doc.rect(bx,by,bw2,7);
+          var lab=nf(t.col,2)+' of '+nf(due,2)+' ('+pf(due>0?t.col/due:null)+')'+(t.col<due?' · short by '+nf(due-t.col,2):'');var l2=fit(lab,bw2,8.4,6.8);rgb(PC.ink);doc.text(l2,bx,by+17);}});
+      var behind=g1.filter(function(g){return g.tx&&g.tx.t>0&&g.tx.ach<mp.f;});
+      note(behind.length?behind.length+' of '+g1.filter(function(g){return g.tx&&g.tx.t>0;}).length+' '+LVN[lv1][1].toLowerCase()+' are behind the share due by today'+(behind.length<=6?': '+behind.map(function(g){return PN(g.name);}).join(', ')+'.':'.'):'All '+LVN[lv1][1].toLowerCase()+' are at or above the share due by today.');}
+    /* 3. gains of the week at the next level */
+    var g2=unitsAt(rows,lv2),sN=hasT?3:2;
+    if(B&&lv2!==lv1){var gain=g2.map(function(g){var b=bOf(lv2,g),now2=pnow(g),old2=b?(hasT?(b.tx?b.tx.ach:null):b.a.eff):null;return {g:g,d:now2!=null&&old2!=null?now2-old2:null,old:old2,now:now2,add:b?cnow(g)-(hasT&&b.tx?b.tx.col:b.a.col):null};})
+        .filter(function(x){return x.d!=null&&(hasT?x.g.tx&&x.g.tx.t>0:x.g.a.dem>0);}).sort(function(p1,p2){return p2.d-p1.d;});
+      if(gain.length){heading(sN+'. '+LVN[lv2][1]+': most and least progress this week  ·  amounts in Rs lakh',200);sN++;
+        [['Most progress',gain.slice(0,5),PC.top,PC.topT],['Least progress',gain.slice().reverse().slice(0,5),PC.bot,PC.botT]].forEach(function(x){
+          table({head:[[{content:x[0]+' this week ('+(hasT?'points of target':'points of efficiency')+')',colSpan:6,styles:{halign:'left',fillColor:x[2],textColor:x[3],fontSize:10.5}}],['#',LVN[lv2][0],'Part of',pl+' before',pl+' now','Collected\nthis week']],
+            body:x[1].map(function(q,i){return [i+1,PN(q.g.name),PN(ctxOf(q.g,lv2)),pf(q.old),pf(q.now)+'  ('+pts(q.now,q.old).replace(' points','')+')',nf(q.add,2)];}),
+            columnStyles:{0:{cellWidth:22,halign:'center'},1:{fontStyle:'bold',cellWidth:120},2:{textColor:PC.muted},3:{halign:'center',cellWidth:62},4:{halign:'center',cellWidth:96},5:{halign:'center',cellWidth:66}},fitCols:{1:120},smallCols:{2:1},
+            didParseCell:function(d){if(d.section==='body'&&d.column.index===4)d.cell.styles.fontStyle='bold';}});});}}
+    /* remaining collection and who is responsible */
+    var lvW=lv2,gw2=unitsAt(rows,lvW).filter(function(g){return hasT?g.tx&&g.tx.t>0:g.a.dem>0;}).map(function(g){var t=g.tx,due=hasT?t.t*mp.f:0;return {g:g,short:hasT?Math.max(0,due-t.col):g.a.gap,left:hasT?t.bal:g.a.gap};})
+      .sort(function(p1,p2){return p2.short-p1.short;});
+    var who=function(g){var out=[],f=offName(g,lvW),r2=offRev(g,lvW);if(f&&!f.vac)out.push(f.t);if(r2&&!r2.vac)out.push(r2.t);return out.join('\n')||'Officer names not loaded';};
+    heading(sN+'. Remaining collection and responsibility  ·  '+LVN[lvW][1].toLowerCase()+(hasT?' furthest short of due first':' with the largest gap first'),150);
+    table({head:[['Sl.',LVN[lvW][0],'Part of',hasT?'Short of due\n(Rs lakh)':'Gap (Rs lakh)',hasT?'Left to collect\n(Rs lakh)':'Demand (Rs lakh)',hasT?'Needed a day':'Efficiency','By whom']],
+      body:gw2.map(function(q,i){return [i+1,PN(q.g.name),PN(ctxOf(q.g,lvW)),nf(q.short,2),hasT?nf(q.left,2):nf(q.g.a.dem,2),hasT?nf(q.left/Math.max(1,mp.days-mp.d),2):pf(q.g.a.eff),who(q.g)];}),
+      columnStyles:{0:{cellWidth:24,halign:'center'},1:{fontStyle:'bold',cellWidth:96},2:{textColor:PC.muted,cellWidth:78},3:{halign:'center',cellWidth:60},4:{halign:'center',cellWidth:62},5:{halign:'center',cellWidth:54},6:{fontSize:9}},fitCols:{1:96},smallCols:{2:1},
+      didParseCell:function(d){if(d.section==='body'&&d.column.index===3&&d.row.index<5){d.cell.styles.fillColor=Y.fill;d.cell.styles.fontStyle='bold';}}});
+    note('By whom: the supply officer and the revenue officer of each unit, from the weekly officer list.');}
+  titleBand();if(kind==='pr')prBuild();else tiles(a,tx);
   var lv=['c','d','s','x'].filter(function(l){return !((l==='c'&&(S.circle||S.div||S.sub))||(l==='d'&&(S.div||S.sub))||(l==='s'&&S.sub));});
-  if(kind==='cr'){var cs=unitsAt(rows,'c');
+  if(kind==='pr'){}
+  else if(kind==='cr'){var cs=unitsAt(rows,'c');
     if(cs.length>1){heading('Circles ranked by '+(metric==='t'?'collected of monthly target':'collection efficiency')+'  ·  amounts in Rs lakh');if(tx)note(paceNote);
       compactTable(cs.slice().sort(metric==='t'?byAch:byEff),'c','DISCOM',function(u){return u.d;},a,tx);}
     var all=unitsAt(allRows(),'c');cs.sort(order).forEach(function(g,i){if(i>0||cs.length>1)newPage();var me=all.filter(function(u){return u.k===g.k;})[0];circlePart(g,me?tRank(all,me):null);});}

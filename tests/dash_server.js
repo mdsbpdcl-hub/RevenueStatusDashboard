@@ -12,9 +12,10 @@ Object.keys(secs).forEach(d => {
   put(d + '_Sections', [H].concat(rows));
   put(d + '_Channels', [['Period', 'Circle', 'Division', 'Payment Source', 'Receipts', 'Unique Payers', 'Amount']]);
   put(d + '_Targets', [['Month', 'Circle', 'Division', 'Target']]);
-  const s = (i) => rows.reduce((a, r) => a + (Number(r[i]) || 0), 0);
-  put(d + '_Summary', [['Period', 'Updated At', 'Sections', 'Active Consumers', 'Smart Consumers', 'Total Billed', 'Current Assessment', 'Collection', 'Paying Consumers', 'Receipts', 'Channel Collection', 'Counter Collection', 'Files', 'App Version', 'Not In Files'],
-    [rows[0][0], rows[0][0] + ' 11:45:19', rows.length, s(5), s(6), s(10), s(12), s(15), s(13), s(14), s(16), s(17), 'test', '1.5', '']]);
+  const periods = [...new Set(rows.map(r => r[0]))].sort();   // one summary row per report date
+  put(d + '_Summary', [['Period', 'Updated At', 'Sections', 'Active Consumers', 'Smart Consumers', 'Total Billed', 'Current Assessment', 'Collection', 'Paying Consumers', 'Receipts', 'Channel Collection', 'Counter Collection', 'Files', 'App Version', 'Not In Files']].concat(
+    periods.map(pd => { const rr = rows.filter(r => r[0] === pd), s = (i) => rr.reduce((a, r) => a + (Number(r[i]) || 0), 0);
+      return [pd, pd + ' 11:45:19', rr.length, s(5), s(6), s(10), s(12), s(15), s(13), s(14), s(16), s(17), 'test', '1.5', '']; })));
 });
 if (mt.length > 1) put('Monthly_Targets', mt);
 env.adminSetPassword('ALL', process.env.TEST_PW || 'test-pass');   // test password only
