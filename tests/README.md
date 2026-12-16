@@ -47,3 +47,9 @@ OFF_MASTER=master.json OFF_HR=hr.json node dash_server.js <sections.json> <month
 node map_e2e.js <out dir>     # map, legend, district panel, officer lines on every full-screen circle, 390/820 px, NBPDCL
 ```
 `master.json` / `hr.json` hold each tab as rows (first row = headings).
+
+## Sections without a target
+```
+node dash_server.js sections_1216.json mt_with_section_list.json &
+node notarget_e2e.js <out dir>   # "Without target" filter; sets one per consumer and one with no active consumers (fixed)
+```

@@ -545,8 +545,8 @@ function saveSectionTarget(req) {
     });
     if (!found) return fail_('NO_SECTION', 'This section is not in the ' + d + ' figures for ' + month + '. Nothing was changed.');
     var act = Number(found[5]);
-    if (!(act > 0)) return fail_('NO_CONSUMERS', 'This section has no active consumers on ' + found[0] + ', so a target per consumer cannot be set. Nothing was changed.');
-    var rate = round_(t * 1e5 / act, 4);
+    // with no active consumers the target is kept as a fixed amount (a per-consumer amount cannot be worked out)
+    var rate = act > 0 ? round_(t * 1e5 / act, 4) : '';
     ensureTargetsTab_(ss);
     var sh = ss.getSheetByName(MT_TAB), n = sh.getLastRow(), vals = n > 1 ? sh.getRange(2, 1, n - 1, 9).getValues() : [], row = -1, old = null, oldSrc = '';
     vals.forEach(function (r, i) {
@@ -555,11 +555,16 @@ function saveSectionTarget(req) {
         row = i + 2; old = r[7]; oldSrc = String(r[8] || '');
       }
     });
+    var hasDiv = vals.some(function (r) { var m = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM') : String(r[1]).trim();
+      return up(r[0]) === d && m === month && /^div/i.test(String(r[2])) && up(r[4]) === key[0]; });
+    var hasFile = vals.some(function (r) { var m = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM') : String(r[1]).trim();
+      return up(r[0]) === d && m === month && /^sec/i.test(String(r[2])) && up(r[4]) === key[0] && !/^edited on the dashboard/i.test(String(r[8] || '')); });
+    var none = hasDiv && !hasFile ? 'division share' : 'no section target';
     var first = /^edited on the dashboard/i.test(oldSrc) ? ((oldSrc.match(/\(first: (.*)\)$/) || [])[1] || '') :
-      (old === null || old === '' ? 'division share' : round_(old, 2) + (oldSrc ? ' from ' + oldSrc : ''));
+      (old === null || old === '' ? none : round_(old, 2) + (oldSrc ? ' from ' + oldSrc : ''));
     var stamp = Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH:mm');
     var vals2 = [d, month, 'Section', String(found[1]), String(found[2]), String(found[3]), String(found[4]), t,
-      'Edited on the dashboard ' + stamp + ': Rs ' + round_(rate, 2) + ' per consumer x ' + act + ' active consumers on ' + found[0] + (first ? ' (first: ' + first + ')' : ''), rate];
+      'Edited on the dashboard ' + stamp + ': ' + (act > 0 ? 'Rs ' + round_(rate, 2) + ' per consumer x ' + act + ' active consumers on ' + found[0] : 'fixed Rs ' + t + ' lakh (no active consumers on ' + found[0] + ')') + (first ? ' (first: ' + first + ')' : ''), rate];
     var at = row > 0 ? row : sh.getLastRow() + 1;
     sh.getRange(at, 1, 1, 7).setNumberFormat('@');
     if (String(sh.getRange(1, 10).getValue()) === '') sh.getRange(1, 10).setValue(MT_HEAD[9]).setFontWeight('bold');
@@ -567,8 +572,9 @@ function saveSectionTarget(req) {
     sh.getRange(at, 8).setNumberFormat('#,##0.00');
     sh.getRange(at, 10).setNumberFormat('#,##0.00');
     logUpload_('TARGET EDITED', d, month, '', '', '', String(found[4]) + ' (' + found[3] + ', ' + found[2] + '): ' +
-      (old === null || old === '' ? 'division share' : round_(old, 2)) + ' -> ' + t + ' Rs lakh (Rs ' + round_(rate, 2) + ' per consumer)', 'dashboard', '');
-    return { ok: true, message: 'Target of ' + found[4] + ' saved: Rs ' + round_(rate, 2) + ' per active consumer (Rs ' + t + ' lakh with ' + act + ' consumers).' };
+      (old === null || old === '' ? none : round_(old, 2)) + ' -> ' + t + ' Rs lakh (' + (act > 0 ? 'Rs ' + round_(rate, 2) + ' per consumer' : 'fixed') + ')', 'dashboard', '');
+    return { ok: true, message: act > 0 ? 'Target of ' + found[4] + ' saved: Rs ' + round_(rate, 2) + ' per active consumer (Rs ' + t + ' lakh with ' + act + ' consumers).' :
+      'Target of ' + found[4] + ' saved as a fixed Rs ' + t + ' lakh (no active consumers today).' };
   } catch (err) {
     return fail_('WRITE_FAILED', 'The target could not be saved (' + String(err && err.message || err).slice(0, 120) + '). Nothing was changed.');
   } finally {

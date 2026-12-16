@@ -1001,15 +1001,16 @@ function vTargets(m){
   var gs=group(rows,lvl==='x'?'x':lvl).map(function(g){var tx=tgtOf(g.rows);g.tx=tx;g.t=tx?tx.t:null;g.c=tx?tx.c:Number(g.a.act)||0;g.tc=tx?tx.col:null;g.ach=tx?tx.ach:null;g.bal=tx?tx.bal:null;g.pc=tx?tx.pc:null;
     g.place=lvl==='c'?g.d:lvl==='d'?g.circle:lvl==='s'?g.div+' · '+g.circle:g.sub+' · '+g.div;return g;});
   var q=S.tq.trim().toUpperCase();
-  var list=gs.filter(function(g){return !q||(g.name+' '+g.place).toUpperCase().indexOf(q)>=0;});
+  var nNo=lvl==='x'?gs.filter(function(g){return !g.tx;}).length:0;if(!nNo)S.tNo=false;
+  var list=gs.filter(function(g){return (!q||(g.name+' '+g.place).toUpperCase().indexOf(q)>=0)&&(!S.tNo||!g.tx);});
   var sk=S.tSort.k,sd=S.tSort.d;
   list.sort(function(x,y){var a=x[sk],b=y[sk];if(sk==='name'||sk==='place'){return (a<b?-1:a>b?1:0)*sd;}
     if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return (a-b)*sd;});
   var cols=[['name',LV.filter(function(x){return x[0]===lvl;})[0][1].replace(/s$/,''),'t'],['place','Part of','t'],['c','Active consumers','n'],['t','Target (₹ L)','n'],['pc','Per consumer (₹)','n'],['tc','Collected (₹ L)','n'],['ach','Of target','n'],['bal','Left (₹ L)','n']];
   var canEdit=lvl==='x';
   h+='<div class="card"><div class="ctrl" style="margin:0"><div class="pills" id="tgLv" role="group" aria-label="Level">'+LV.map(function(x){return '<button data-l="'+x[0]+'" aria-pressed="'+(x[0]===lvl)+'">'+x[1]+'</button>';}).join('')+'</div>'+
-    '<input id="tgQ" type="search" placeholder="Find" value="'+esc(S.tq)+'" aria-label="Find"><button class="btn" id="tgCsv">Download</button></div>'+
-    (canEdit?'<div class="tgnote">To change a section\'s target, use ✎ in its row. The upload password is needed. A changed target is kept per active consumer, so it follows the section\'s consumers on later days. Sub division, division and circle targets add up by themselves.</div>':'')+
+    (nNo?'<button class="btn" id="tgNo" aria-pressed="'+!!S.tNo+'">'+(S.tNo?'Show all':'Without target ('+nNo+')')+'</button>':'')+'<input id="tgQ" type="search" placeholder="Find" value="'+esc(S.tq)+'" aria-label="Find"><button class="btn" id="tgCsv">Download</button></div>'+
+    (canEdit?'<div class="tgnote">To set or change a section\'s target, including one with no target, use ✎ in its row. The upload password is needed. A changed target is kept per active consumer, so it follows the section\'s consumers on later days. Sub division, division and circle targets add up by themselves.</div>':'')+
     '<div class="tblwrap"><table class="tbl"><thead><tr>'+cols.map(function(c){return '<th class="'+(c[2]==='n'?'n':'')+'" data-s="'+c[0]+'">'+c[1]+(sk===c[0]?(sd<0?' ▾':' ▴'):'')+'</th>';}).join('')+(canEdit?'<th>Change</th>':'')+'</tr></thead><tbody>'+
     list.slice(0,S.tShow).map(function(g,gi){var w=Math.min(g.ach||0,1.2)/1.2*100,tg=canEdit?TG[secKey(g.d,g.rows[0].r)]:null;
       return '<tr><td>'+esc(g.name)+(tg&&tg.how==='e'?' <span class="edtag" title="Changed on the dashboard">changed</span>':'')+'</td><td class="sub2">'+esc(g.place)+'</td><td class="n">'+inr(g.c)+'</td>'+
@@ -1022,6 +1023,7 @@ function vTargets(m){
   Array.prototype.forEach.call(m.querySelectorAll('#tgLv button'),function(b){b.onclick=function(){S.tl=b.getAttribute('data-l');S.tShow=80;render();};});
   $('tgQ').oninput=function(){S.tq=this.value;S.tShow=80;var pos=this.selectionStart;render();var n=$('tgQ');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};
   Array.prototype.forEach.call(m.querySelectorAll('th[data-s]'),function(th){th.onclick=function(){var k=th.getAttribute('data-s');S.tSort={k:k,d:S.tSort.k===k?-S.tSort.d:(k==='name'||k==='place'?1:-1)};render();};});
+  if($('tgNo'))$('tgNo').onclick=function(){S.tNo=!S.tNo;S.tShow=80;render();};
   if($('tgMore'))$('tgMore').onclick=function(){S.tShow+=200;render();};
   $('tgCsv').onclick=function(){
     var head=['DISCOM'].concat(lvl==='c'?['Circle']:lvl==='d'?['Circle','Division']:lvl==='s'?['Circle','Division','Sub Division']:['Circle','Division','Sub Division','Section'],['Active consumers','Monthly target (Rs Lakh)','Target per consumer (Rs)','Collected (Rs Lakh)','Collected of target %','Left to collect (Rs Lakh)']);
@@ -1047,7 +1049,7 @@ function openTargetEdit(g){if(!g)return;var o=g.rows[0],r=o.r,tg=TG[secKey(o.d,r
     '<div class="tebtns"><button class="btn" id="teNo">Cancel</button><button class="btn solid" id="teGo">Save target</button></div></div>';
   (document.fullscreenElement||document.body).appendChild(box);
   var tI=box.querySelector('#teT'),pI=box.querySelector('#teP'),msg=box.querySelector('#teMsg'),go=box.querySelector('#teGo');
-  function pcLine(){var v=Number(tI.value);box.querySelector('#tePc').textContent=tI.value!==''&&isFinite(v)&&act?'It will be kept as ₹ '+inr(v*1e5/act,2)+' per active consumer, so on later days it rises or falls with the section\'s active consumers. Today sub division, division and circle targets change by '+lk(v-(cur||0))+'.':'';}
+  function pcLine(){var v=Number(tI.value);box.querySelector('#tePc').textContent=tI.value!==''&&isFinite(v)&&!act?'This section has no active consumers today, so the target is kept as a fixed amount. Sub division, division and circle targets change by '+lk(v-(cur||0))+'.':tI.value!==''&&isFinite(v)&&act?'It will be kept as ₹ '+inr(v*1e5/act,2)+' per active consumer, so on later days it rises or falls with the section\'s active consumers. Today sub division, division and circle targets change by '+lk(v-(cur||0))+'.':'';}
   tI.oninput=pcLine;pcLine();
   function close(){pI.value='';box.remove();document.removeEventListener('keydown',key);}
   function key(e){if(e.key==='Escape')close();}
@@ -1055,7 +1057,6 @@ function openTargetEdit(g){if(!g)return;var o=g.rows[0],r=o.r,tg=TG[secKey(o.d,r
   box.querySelector('#teNo').onclick=close;box.onclick=function(e){if(e.target===box)close();};
   go.onclick=function(){var v=Number(tI.value);
     if(tI.value===''||!isFinite(v)||v<0||v>100000){msg.textContent='Enter the target in ₹ lakh, from 0 to 1,00,000.';tI.focus();return;}
-    if(!act){msg.textContent='This section has no active consumers today, so a target per consumer cannot be set.';return;}
     if(!pI.value){msg.textContent='Enter the upload password.';pI.focus();return;}
     if(!(window.google&&google.script&&google.script.run)){msg.textContent='Saving is not possible here.';return;}
     go.disabled=true;go.textContent='Saving...';msg.textContent='';
