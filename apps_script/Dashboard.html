@@ -764,6 +764,7 @@ function distBlock(rows,place){var gs=distGroups(rows),by={};gs.forEach(function
   svg+='<g>'+shapes+top+'</g><g aria-hidden="true">'+labs+'</g></svg>';
   var leg='<div class="dlegend">'+(anyT?DBANDS.map(function(b,k){var n=gs.filter(function(g){return dBand(g.tx)===k;}).length;return '<span class="'+(n?'':'none')+'"><i style="--dbg:'+b[1]+';--dbd:'+b[1]+'"></i>'+dWords(k)+' <b>'+n+'</b></span>';}).join(''):'')+
     '<span><i style="--dbg:#eef0f4;--dbd:#d9e0e7"></i>No figures</span></div>';
+  if(!gs.length)return '<div class="card"><h3>Districts by collection against monthly target</h3><div class="empty" style="padding:22px 8px">District names are not loaded yet. They come with the weekly officer list: choose <b>Revenue Dashboard → Update officer names now</b> once, then refresh this page.</div></div>';
   var mp=monthPassed();
   var h='<div class="dmapwrap"><div class="card"><h3>Districts by collection against monthly target<small>'+(anyT?'colour: share of target collected against '+pct(mp.f)+' due by today (day '+mp.d+' of '+mp.days+')':'no targets this month: colour shows collection efficiency')+'</small></h3>'+svg+leg+
     (gs.unknown.length?'<div class="tbnote" style="margin-top:6px">'+gs.unknown.length+' sections have no district yet and are not on the map.</div>':'')+'</div>';
