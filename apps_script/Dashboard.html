@@ -795,17 +795,17 @@ function nm(x){return String(x==null?'':x).trim().toUpperCase();}
 function secKey(d,r){return d+'|'+nm(r[I.d])+'|'+nm(r[I.s])+'|'+nm(r[I.x]);}
 function buildTargets(){TG={};TGI={};if(!S.r)return;
   Object.keys(S.r.data).forEach(function(d){var b=S.r.data[d],rows=b.sections||[],info={month:b.mtMonth,nSec:0,nDiv:0,given:0,shared:0,edited:0,lost:0,lostT:0,dup:0,noCons:[]};
-    var secT={},secE={},secR={},divT={},divHasSec={},divAct={},seen={},usedDiv={};
+    var secT={},secE={},secR={},divT={},divHasSec={},divFile={},divAct={},seen={},usedDiv={};
     (b.mt||[]).forEach(function(x){var t=Number(x[5]);if(!isFinite(t))return;var dv=nm(x[2]);
-      if(x[0]==='Section'){var k=dv+'|'+nm(x[3])+'|'+nm(x[4]);if(k in secT){info.dup++;return;}secT[k]=t;if(x[6]==='edited')secE[k]=1;if(x[7]!=null&&isFinite(x[7]))secR[k]=Number(x[7]);divHasSec[dv]=1;info.nSec++;}
+      if(x[0]==='Section'){var k=dv+'|'+nm(x[3])+'|'+nm(x[4]);if(k in secT){info.dup++;return;}secT[k]=t;if(x[6]==='edited')secE[k]=1;else divFile[dv]=1;if(x[7]!=null&&isFinite(x[7]))secR[k]=Number(x[7]);divHasSec[dv]=1;info.nSec++;}
       else{if(dv in divT){info.dup++;return;}divT[dv]=t;info.nDiv++;}});
     rows.forEach(function(r){var dv=nm(r[I.d]);divAct[dv]=(divAct[dv]||0)+(Number(r[I.act])||0);});
     rows.forEach(function(r){var dv=nm(r[I.d]),k=dv+'|'+nm(r[I.s])+'|'+nm(r[I.x]),act=Number(r[I.act])||0;
-      var share=(dv in divT)&&divAct[dv]>0?divT[dv]*act/divAct[dv]:null;
+      var share=(dv in divT)&&!divFile[dv]&&divAct[dv]>0?divT[dv]*act/divAct[dv]:null;   // a division given section by section: sections not in the list get no target
       if(k in secT){TG[d+'|'+k]={t:(k in secR)?secR[k]*act/1e5:secT[k],how:secE[k]?'e':'s',share:share,rate:(k in secR)?secR[k]:null};seen[k]=1;if(secE[k])info.edited++;else info.given++;if(share!=null)usedDiv[dv]=1;}
       else if(share!=null){TG[d+'|'+k]={t:share,how:'d'};usedDiv[dv]=1;info.shared++;}});
     Object.keys(secT).forEach(function(k){if(!seen[k]){info.lost++;info.lostT+=secT[k];}});
-    Object.keys(divT).forEach(function(dv){if(usedDiv[dv])return;if(!(dv in divAct)){info.lost++;info.lostT+=divT[dv];}else info.noCons.push(dv);});
+    Object.keys(divT).forEach(function(dv){if(usedDiv[dv]||divFile[dv])return;if(!(dv in divAct)){info.lost++;info.lostT+=divT[dv];}else info.noCons.push(dv);});
     info.any=info.nSec+info.nDiv>0;TGI[d]=info;});}
 /* target of a set of sections: total, consumers and collection of the sections that carry a target */
 function tgtOf(list){var t=0,c=0,col=0,any=false;list.forEach(function(o){var x=TG[secKey(o.d,o.r)];if(!x)return;any=true;t+=x.t;c+=Number(o.r[I.act])||0;col+=Number(o.r[I.col])||0;});

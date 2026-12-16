@@ -54,7 +54,7 @@ The dashboard reads collection targets from the tab **Monthly_Targets** (made by
 - The password is checked on the dashboard side exactly like an upload (same lockout after 5 wrong tries, logged in Upload_Log). It is never stored.
 - The change is written to `Monthly_Targets` as a *Section* row. Column J **Per consumer (Rs)** keeps the new target per active consumer (target ÷ active consumers of the report day shown). Column I says when it was changed and the first value. `Upload_Log` gets a `TARGET EDITED` entry.
 - On later report days a changed section's target = Per consumer × that day's active consumers, so it rises or falls with its consumers.
-- Rule: a section row always wins. Every other section of the division keeps its share of the division target, worked out from active consumers on each report day. Sub division, division and circle targets are sums of their sections, so they change by themselves.
+- Rule: a section row always wins. Every other section of the division keeps its share of the division target, worked out from active consumers on each report day. When a division is given section by section from a file, sections not in that list get no target (the division row is not shared out). Sub division, division and circle targets are sums of their sections, so they change by themselves.
 - To undo a change, change it back (the first value is shown in the last column), or delete that row in `Monthly_Targets`.
 
 
