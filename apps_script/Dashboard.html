@@ -1129,8 +1129,14 @@ var PDF_JS=['https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','ht
 function toast(t,ms,url){var d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;
   if(url){var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='Open the PDF';d.appendChild(a);}
   (document.fullscreenElement||document.body).appendChild(d);setTimeout(function(){d.remove();},ms||(url?9000:3500));}
+var PDF_FONT={base:'https://cdn.jsdelivr.net/npm/@expo-google-fonts/tinos@0.4.1/',files:{normal:'400Regular/Tinos_400Regular.ttf',bold:'700Bold/Tinos_700Bold.ttf'},b64:null,tried:false};
+function loadPdfFont(done){if(PDF_FONT.b64||PDF_FONT.tried)return done();PDF_FONT.tried=true;
+  function b64(buf){var u=new Uint8Array(buf),s2='',k=0;for(;k<u.length;k+=32768)s2+=String.fromCharCode.apply(null,u.subarray(k,k+32768));return btoa(s2);}
+  var st=['normal','bold'];Promise.all(st.map(function(x){return fetch(PDF_FONT.base+PDF_FONT.files[x]).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();});}))
+    .then(function(bs){PDF_FONT.b64={};st.forEach(function(x,i){PDF_FONT.b64[x]=b64(bs[i]);});done();}).catch(function(){done();});}
 function loadPdfLib(ok,bad){
   function ready(){return window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API&&window.jspdf.jsPDF.API.autoTable;}
+  var ok0=ok;ok=function(){loadPdfFont(ok0);};
   if(ready())return ok();var i=0;
   (function next(){if(i>=PDF_JS.length)return ready()?ok():bad();var sc=document.createElement('script');sc.src=PDF_JS[i++];sc.onload=next;sc.onerror=bad;document.head.appendChild(sc);})();}
 function themeRgb(){var v=getComputedStyle(document.body).getPropertyValue('--a').trim(),m;
@@ -1173,7 +1179,8 @@ var PDF_KINDS=[['pr','Revenue progress review','This week against last week, in 
   ['x','Section-wise review','Within each circle, then the full table'],['tb','Top and bottom lists','Every level, and within each circle']];
 var PDF_TITLE={pr:'Revenue progress review',cr:'Circle by circle review',c:'Circle-wise review',d:'Division-wise review',s:'Sub Division-wise review',x:'Section-wise review',tb:'Top and bottom units'};
 function buildPdf(kind){
-  var JS=window.jspdf.jsPDF,doc=new JS({orientation:'portrait',unit:'pt',format:'a4'}),M=36,MB=46;
+  var JS=window.jspdf.jsPDF,doc=new JS({orientation:'portrait',unit:'pt',format:'a4'}),M=36,MB=46,FF='times';
+  if(PDF_FONT.b64){try{['normal','bold'].forEach(function(x){doc.addFileToVFS('TNR-'+x+'.ttf',PDF_FONT.b64[x]);doc.addFont('TNR-'+x+'.ttf','TimesNR',x);});FF='TimesNR';doc.setFont(FF,'normal');}catch(e){FF='times';}}
   var rows=rowsIn(),a=agg(rows),tx=tgtOf(rows),mp=monthPassed(),scope=scopeName(),metric=(S.tbM==='t'&&tx)?'t':'e';
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MONF=['January','February','March','April','May','June','July','August','September','October','November','December'];
   var pp=String(S.r.period).split('-'),asOn=(+pp[2])+' '+MON[+pp[1]-1]+' '+pp[0],monF=MONF[+pp[1]-1]+' '+pp[0];
@@ -1184,7 +1191,7 @@ function buildPdf(kind){
   function W(){return doc.internal.pageSize.getWidth();}function H(){return doc.internal.pageSize.getHeight();}function TW(){return W()-2*M;}
   var y=M,portraitNext=false;
   function rgb(c,k){if(k==='f')doc.setFillColor(c[0],c[1],c[2]);else if(k==='d')doc.setDrawColor(c[0],c[1],c[2]);else doc.setTextColor(c[0],c[1],c[2]);}
-  function font(st,sz){doc.setFont('times',st||'normal');doc.setFontSize(sz);}
+  function font(st,sz){doc.setFont(FF,st||'normal');doc.setFontSize(sz);}
   function fit(t,w,sz,min,st){t=String(t);font(st,sz);while(sz>min&&doc.getTextWidth(t)>w){sz-=.5;font(st,sz);}
     if(doc.getTextWidth(t)>w){while(t.length>1&&doc.getTextWidth(t+'...')>w)t=t.slice(0,-1);t+='...';}return t;}
   function newPage(){doc.addPage('a4','portrait');y=M;}
@@ -1205,30 +1212,30 @@ function buildPdf(kind){
     need(h+14);
     it.forEach(function(k,i){var x0=M+i*(w+gp);doc.setFillColor(255,255,255);rgb(PC.grid,'d');doc.setLineWidth(1);doc.rect(x0,y,w,h,'FD');
       rgb(k[2],'f');doc.rect(x0,y,w,3,'F');
-      var l=fit(k[0],w-12,8.6,7);rgb(PC.muted);doc.text(l,x0+6,y+16);
+      var l=fit(k[0],w-12,9.5,7.5);rgb(PC.muted);doc.text(l,x0+6,y+16);
       var v=fit(k[1],w-12,13.5,9.5,'bold');rgb(k[3]||PC.ink);doc.text(v,x0+6,y+36);
       if(k[4]){var sm=fit(k[4],w-12,8.2,6.5);rgb(PC.muted);doc.text(sm,x0+6,y+50);}});
     y+=h+14;}
-  function heading(t,keep){need(keep||110);var h=23;rgb(PC.band,'f');rgb(PC.bandLine,'d');doc.setLineWidth(1.3);doc.rect(M,y,TW(),h,'FD');rgb(PC.bar,'f');doc.rect(M,y,5,h,'F');
-    var st=fit(t,TW()-24,12.5,10,'bold');rgb(PC.navy);doc.text(st,M+13,y+15.8);y+=h+9;}
+  function heading(t,keep){need(keep||110);var h=24;rgb(PC.band,'f');rgb(PC.bandLine,'d');doc.setLineWidth(1.3);doc.rect(M,y,TW(),h,'FD');rgb(PC.bar,'f');doc.rect(M,y,5,h,'F');
+    var st=fit(t,TW()-24,13.5,10,'bold');rgb(PC.navy);doc.text(st,M+13,y+16.3);y+=h+9;}
   function small(t,sub,keep){need(keep||80);var h=21,w=TW(),sw=0;rgb(PC.sub,'f');rgb(PC.subLine,'d');doc.setLineWidth(1.2);doc.rect(M,y,w,h,'FD');
     var s2=sub?fit(sub,w*0.5,9.6,8):'';if(sub)sw=doc.getTextWidth(s2);
     var st=fit(t,w-sw-30,11.5,9,'bold');rgb(PC.navy);doc.text(st,M+8,y+14.5);
     if(sub){font('normal',doc.getFontSize());s2=fit(sub,w*0.5,9.6,8);rgb(PC.muted);doc.text(s2,M+w-8,y+14.5,{align:'right'});}y+=h+7;}
-  function note(t){font('normal',9.6);var ls=doc.splitTextToSize(t,TW());need(ls.length*12.5+6);font('normal',9.6);rgb(PC.muted);doc.text(ls,M,y+7);y+=ls.length*12.5+7;}
+  function note(t){font('normal',10.5);var ls=doc.splitTextToSize(t,TW());need(ls.length*13.6+6);font('normal',10.5);rgb(PC.muted);doc.text(ls,M,y+8);y+=ls.length*13.6+8;}
   function table(opt){var box={},o={theme:'grid',startY:y,margin:{left:M,right:M,top:M,bottom:MB},
-      styles:{font:'times',fontSize:10.2,cellPadding:{top:4,bottom:4,left:4.5,right:4.5},lineColor:PC.grid,lineWidth:.7,textColor:PC.ink,valign:'middle',overflow:'linebreak'},
+      styles:{font:FF,fontSize:10.2,cellPadding:{top:4,bottom:4,left:4.5,right:4.5},lineColor:PC.grid,lineWidth:.7,textColor:PC.ink,valign:'middle',overflow:'linebreak'},
       headStyles:{fillColor:PC.head,textColor:PC.navy,fontStyle:'bold',halign:'center',valign:'middle',lineColor:PC.grid,lineWidth:.7,fontSize:10},
       alternateRowStyles:{fillColor:PC.alt},rowPageBreak:'avoid'};
     Object.keys(opt).forEach(function(k){if(['totalFirst','statusCol','didParseCell','didDrawCell','fitCols','pctCols','smallCols','fitAll'].indexOf(k)<0)o[k]=opt[k];});
     o.didParseCell=function(d){if(opt.totalFirst&&d.section==='body'&&d.row.index===0){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=PC.tot;d.cell.styles.textColor=PC.ink;}
       if(opt.statusCol!=null&&d.section==='body'&&d.column.index===opt.statusCol){var c=PST[d.cell.raw];if(c){d.cell.styles.textColor=c[0];d.cell.styles.fillColor=c[1];d.cell.styles.fontStyle='bold';}}
       if(opt.fitCols&&d.section==='body'&&opt.fitCols[d.column.index]){var cw=opt.fitCols[d.column.index]-8,txt=String(d.cell.raw==null?'':d.cell.raw),st=d.cell.styles.fontStyle||'normal',fs=d.cell.styles.fontSize||10.2;
-        if(txt.indexOf(' ')<0||txt.length<28){doc.setFont('times',st);doc.setFontSize(fs);while(fs>7.8&&doc.getTextWidth(txt)>cw){fs-=.3;doc.setFontSize(fs);}d.cell.styles.fontSize=fs;}}
+        if(txt.indexOf(' ')<0||txt.length<28){doc.setFont(FF,st);doc.setFontSize(fs);while(fs>7.8&&doc.getTextWidth(txt)>cw){fs-=.3;doc.setFontSize(fs);}d.cell.styles.fontSize=fs;}}
       if(opt.smallCols&&d.section==='body'&&opt.smallCols[d.column.index]){d.cell.styles.fontSize=9;if(!(opt.totalFirst&&d.row.index===0))d.cell.styles.textColor=PC.muted;}
       if(opt.pctCols&&d.section==='body'&&opt.pctCols[d.column.index]&&typeof d.cell.raw==='string'&&d.cell.raw.indexOf('\n')>0){d.cell.pct=d.cell.raw.split('\n');}
       if(opt.fitAll&&d.section==='body'){var cst=(opt.columnStyles||{})[d.column.index],cw2=cst&&typeof cst.cellWidth==='number'?cst.cellWidth-9:0,tx2=String(d.cell.raw==null?'':d.cell.raw);
-        if(cw2&&tx2.indexOf('\n')<0&&tx2.indexOf(' ')<0){var fs2=d.cell.styles.fontSize||10.2;doc.setFont('times',d.cell.styles.fontStyle||'normal');doc.setFontSize(fs2);while(fs2>7.6&&doc.getTextWidth(tx2)>cw2){fs2-=.3;doc.setFontSize(fs2);}d.cell.styles.fontSize=fs2;}}
+        if(cw2&&tx2.indexOf('\n')<0&&tx2.indexOf(' ')<0){var fs2=d.cell.styles.fontSize||10.2;doc.setFont(FF,d.cell.styles.fontStyle||'normal');doc.setFontSize(fs2);while(fs2>7.6&&doc.getTextWidth(tx2)>cw2){fs2-=.3;doc.setFontSize(fs2);}d.cell.styles.fontSize=fs2;}}
       if(opt.didParseCell)opt.didParseCell(d);};
     o.willDrawCell=function(d){if(d.cell.pct){d.cell.pctBold=d.cell.styles.fontStyle==='bold';d.cell.pctCol=d.cell.styles.textColor;d.cell.text=[];}};
     o.didDrawCell=function(d){if(d.cell.pct){var c=d.cell,cx=c.x+c.width/2,cy=c.y+c.height/2;font(c.pctBold?'bold':'normal',10.2);var tc=c.pctCol||PC.ink;doc.setTextColor(tc[0]||0,tc[1]||0,tc[2]||0);doc.text(c.pct[0],cx,cy-1.6,{align:'center'});
@@ -1375,7 +1382,7 @@ function buildPdf(kind){
     heading(sN+'. Remaining collection and responsibility  ·  '+LVN[lvW][1].toLowerCase()+(hasT?' furthest short of due first':' with the largest gap first'),150);
     table({head:[['Sl.',LVN[lvW][0],'Part of',hasT?'Short of due\n(Rs lakh)':'Gap (Rs lakh)',hasT?'Left to collect\n(Rs lakh)':'Demand (Rs lakh)',hasT?'Needed a day':'Efficiency','By whom']],
       body:gw2.map(function(q,i){return [i+1,PN(q.g.name),PN(ctxOf(q.g,lvW)),nf(q.short,2),hasT?nf(q.left,2):nf(q.g.a.dem,2),hasT?nf(q.left/Math.max(1,mp.days-mp.d),2):pf(q.g.a.eff),who(q.g)];}),
-      columnStyles:{0:{cellWidth:24,halign:'center'},1:{fontStyle:'bold',cellWidth:96},2:{textColor:PC.muted,cellWidth:78},3:{halign:'center',cellWidth:60},4:{halign:'center',cellWidth:62},5:{halign:'center',cellWidth:54},6:{fontSize:9}},fitCols:{1:96},smallCols:{2:1},
+      columnStyles:{0:{cellWidth:24,halign:'center'},1:{fontStyle:'bold',cellWidth:96},2:{textColor:PC.muted,cellWidth:78},3:{halign:'center',cellWidth:60},4:{halign:'center',cellWidth:62},5:{halign:'center',cellWidth:54},6:{fontSize:9.5}},fitCols:{1:96},smallCols:{2:1},
       didParseCell:function(d){if(d.section==='body'&&d.column.index===3&&d.row.index<5){d.cell.styles.fillColor=Y.fill;d.cell.styles.fontStyle='bold';}}});
     note('By whom: the supply officer and the revenue officer of each unit, from the weekly officer list.');}
   titleBand();if(kind==='pr')prBuild();else tiles(a,tx);
