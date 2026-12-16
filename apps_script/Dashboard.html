@@ -268,7 +268,7 @@ body.presOn{overflow:hidden}
 .dtag i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .ptiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 .ptiles .stat .v{font-size:23px}
-.fsgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
+.fsgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
 .pres .card h3{font-size:16px;font-weight:700;margin-bottom:6px}
 .pres .card h3 small{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:6px}
 .pres .tblwrap{max-height:none}
@@ -480,8 +480,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 
 /* officer names and district map */
 .offn{display:block;color:var(--td,#4F3A8C);font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.offn.rv{color:#0f6b5e}
 .offn.vac{color:var(--muted);font-weight:500;font-style:italic}
-.tbl td .offn{font-size:11.5px;margin-top:1px;white-space:normal;max-width:240px}
+.tbl td .offn{font-size:11.5px;margin-top:1px;white-space:normal;min-width:210px;max-width:280px}
 .dside .tbcols{grid-template-columns:minmax(0,1fr)}
 .offtag{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--tl);border:1px solid var(--t2);color:var(--td);font-size:13px;font-weight:700}
 .dmapwrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:start}
@@ -713,7 +714,13 @@ function chargeWord(c){c=String(c||'');return /exec/i.test(c)?'executive charge'
 function offName(g,lvl){if(!g||!g.rows||!g.rows.length)return null;var o=g.rows[0],x=offRow(lvl,o.d,o.r);if(!x)return null;
   if(x[7]&&!/vacant/i.test(x[7]))return {t:CADRE[lvl]+': '+x[7]+(x[8]?' ('+chargeWord(x[8])+')':''),name:x[7],vac:false};
   if(x[8]==='Vacant'||/vacant/i.test(x[7]))return {t:CADRE[lvl]+': post vacant',vac:true};return null;}
-function offHtml(g,lvl){var f=offName(g,lvl);return f?'<small class="offn'+(f.vac?' vac':'')+'">'+esc(f.t)+'</small>':'';}
+/* revenue staff: AEE (Revenue) of the division, JEE (Revenue) of the sub division (also shown for its sections) */
+function offRev(g,lvl){if(!g||!g.rows||!g.rows.length||lvl==='c')return null;var o=g.rows[0],x=offRow(lvl==='d'?'d':'s',o.d,o.r);if(!x)return null;
+  var cad=lvl==='d'?'AEE (Revenue)':'JEE (Revenue)';
+  if(x[10]&&!/vacant/i.test(x[10]))return {t:cad+': '+x[10]+(x[11]?' ('+chargeWord(x[11])+')':''),vac:false};
+  if(x[11]==='Vacant')return {t:cad+': post vacant',vac:true};return null;}
+function offHtml(g,lvl){var f=offName(g,lvl),r=offRev(g,lvl);
+  return (f?'<small class="offn'+(f.vac?' vac':'')+'">'+esc(f.t)+'</small>':'')+(r?'<small class="offn rv'+(r.vac?' vac':'')+'">'+esc(r.t)+'</small>':'');}
 /* district of a section: from the office list; sections not in it take the usual district of their sub division */
 function allRowsAny(){var out=[];Object.keys(S.r.data).forEach(function(d){S.r.data[d].sections.forEach(function(r){out.push({d:d,r:r});});});return out;}
 function distOf(o){if(!OFX)offBuild();var x=offRow('x',o.d,o.r);if(x&&x[6])return x[6];

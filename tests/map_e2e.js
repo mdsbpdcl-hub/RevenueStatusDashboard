@@ -33,6 +33,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const O = 
   console.log('full-screen overview ESE lines', fsOv.length, fsOv.slice(0, 3).join(' ; '));
   await p.click('#pNext'); await p.waitForTimeout(300);
   const fsC = await p.evaluate(() => ({ title: document.getElementById('pTitle').textContent, ese: (document.querySelector('#pMain .offtag') || {}).textContent, eee: [...document.querySelectorAll('#pMain .fsgrid .tbl .offn')].map(x => x.textContent), jee: [...document.querySelectorAll('#pMain .tbr .offn')].map(x => x.textContent), aee: [...document.querySelectorAll('#pMain > .card .tbl .offn')].map(x => x.textContent) }));
+  const rv = await p.evaluate(() => [...document.querySelectorAll('#pMain .offn.rv')].map(x => x.textContent));
+  console.log('revenue lines on circle page', rv.length, '|', rv.filter(x => /^AEE/.test(x)).slice(0, 2).join(' ; '), '|', rv.filter(x => /^JEE/.test(x)).slice(0, 2).join(' ; '));
   console.log('circle page', fsC.title, '|', fsC.ese, '| EEE', fsC.eee.length, fsC.eee[0], '| AEE', fsC.aee.length, fsC.aee[0], '| JEE', fsC.jee.length, fsC.jee[0]);
   await p.screenshot({ path: O + '/fs_circle_1440.png', fullPage: false });
   let blank = 0; for (let i = 1; i <= 20; i++) { const c = await p.evaluate(() => ({ t: document.getElementById('pTitle').textContent, e: !!document.querySelector('#pMain .offtag') })); if (!c.e) { blank++; console.log('no ESE on', c.t); } await p.click('#pNext'); await p.waitForTimeout(80); }

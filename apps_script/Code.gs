@@ -695,7 +695,7 @@ function createSettingsTabs() {
 /* Officer names (copied once a week from the HR and Master sheets)    */
 /* ------------------------------------------------------------------ */
 var OFF_TAB = 'Officers';
-var OFF_HEAD = ['Level', 'DISCOM', 'Master ID', 'Division ID', 'Circle ID', 'Name keys', 'Name', 'District', 'Officer', 'Charge', 'Since', 'From', 'Updated'];
+var OFF_HEAD = ['Level', 'DISCOM', 'Master ID', 'Division ID', 'Circle ID', 'Name keys', 'Name', 'District', 'Officer', 'Charge', 'Since', 'From', 'Updated', 'Revenue officer', 'Revenue charge', 'Revenue since'];
 var OFF_SOURCES = { hr: '1exxTr0e4LErCmuRSrRD0_1J25zVHPoK1shOcoPPJCSk', master: '1SEZbKHGZhO8Yc5A-6wvomph_fbmuagYvLcQhSwDhjXU' };   // Script Properties OFF_HR_ID / OFF_MASTER_ID override
 
 function offKey_(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
@@ -747,7 +747,7 @@ function refreshOfficers() {
   var closed = function (r) { return /^(Closed|Merged)/i.test(String(r.Status || '')); };
 
   // current holders from the HR posts
-  var held = {}, seen = { C: 0, D: 0, S: 0, E: 0 }, lost = { C: 0, D: 0, S: 0, E: 0 };
+  var held = {}, seen = { C: 0, D: 0, S: 0, E: 0, DR: 0, SR: 0 }, lost = { C: 0, D: 0, S: 0, E: 0, DR: 0, SR: 0 };
   [['Posts SBPDCL', 'SBPDCL'], ['Posts NBPDCL', 'NBPDCL']].forEach(function (t) {
     offTable_(hrSS, t[0]).forEach(function (r) {
       var cad = r.Cadre, ut = String(r['Unit Type'] || ''), pt = String(r['Post Title'] || ''), kind = '';
@@ -755,13 +755,22 @@ function refreshOfficers() {
       else if (cad === 'EEE' && /^Electric Supply Division/.test(ut) && /^EEE\s*(,|$)/.test(pt)) kind = 'D';
       else if (cad === 'AEE' && /^Electric Supply Division/.test(ut) && /^AEE \(Supply\)/.test(pt)) kind = 'S';
       else if (cad === 'JEE' && /^Electric Supply Section/.test(ut) && /^JEE \(Supply\)/.test(pt)) kind = 'E';
+      else if (cad === 'AEE' && /^Electric Supply Division/.test(ut) && /^AEE\s*\(\s*Revenue\s*\)/i.test(pt)) kind = 'DR';   // AEE (Revenue) / RO of the division
+      else if (cad === 'JEE' && /\(Revenue\)/i.test(ut) && /^JEE\s*\(\s*Revenue\s*\)/i.test(pt)) kind = 'SR';         // JEE (Revenue) of the sub division
       if (!kind) return;
       seen[kind]++;
       var id = '', dv = '';
       if (kind === 'C') id = cirIx[t[1] + '|' + offKey_(r.Circle)] || cirIx[t[1] + '|' + offCanon_(r.Circle)] || '';
       else {
         dv = divIx[t[1] + '|' + offKey_(r.Division)] || divIx[t[1] + '|' + offCanon_(r.Division)] || '';
-        if (dv && kind === 'D') id = dv;
+        if (dv && (kind === 'D' || kind === 'DR')) id = dv;
+        else if (dv && kind === 'SR') {
+          var sn = r['Sub-Division'] || String(pt).replace(/^[^,]*,\s*(ESSD\s+)?/i, '');
+          id = sdIx[dv + '|' + offKey_(sn)] || '';
+          if (!id && offKey_(sn).length >= 4) { var c3 = {}; (sdByDiv[dv] || []).forEach(function (x) {
+            if (offKeys_(x, ['Name in HR', 'Standard Name', 'Name in Revenue']).some(function (n) { var k = offKey_(sn); return n.length >= 4 && (n.indexOf(k) >= 0 || k.indexOf(n) >= 0); })) c3[x['Master ID']] = 1; });
+            if (Object.keys(c3).length === 1) id = Object.keys(c3)[0]; }
+        }
         else if (dv && kind === 'S') {
           id = sdIx[dv + '|' + offKey_(r['Sub-Division'])] || '';
           if (!id && r['Employee ID']) { var a = (sdByDiv[dv] || []).filter(function (x) { return x['AEE Emp ID'] === r['Employee ID']; }); if (a.length === 1) id = a[0]['Master ID']; }
@@ -779,7 +788,8 @@ function refreshOfficers() {
         }
       }
       if (!id) { lost[kind]++; return; }
-      (held[id] = held[id] || []).push(r);
+      var hk = (kind === 'DR' || kind === 'SR' ? 'R:' : '') + id;
+      (held[hk] = held[hk] || []).push(r);
     });
   });
   var rankOf = function (r) {
@@ -798,6 +808,7 @@ function refreshOfficers() {
     if (list.length) return ['', 'Vacant', '', 'HR'];
     return ['', '', '', ''];
   };
+  var holderR = function (id) { var h = holder('R:' + id, ''); return [h[0], h[1], h[2]]; };
   var follow = function (id) {
     var guard = 0;
     while (seBy[id] && guard++ < 10) { var m = String(seBy[id].Status || '').match(/Merged into (SE-[A-Z]{2}-\d+)/); if (!m || !seBy[m[1]]) break; id = m[1]; }
@@ -805,13 +816,13 @@ function refreshOfficers() {
   };
   var now = Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH:mm'), out = [];
   var revNames = ['Name in Revenue', 'Standard Name', 'All variants'];
-  C.forEach(function (r) { out.push(['Circle', r.Discom, r['Master ID'], '', r['Master ID'], '|' + offKeys_(r, revNames).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], ''), [now])); });
-  D.forEach(function (r) { out.push(['Division', r.Discom, r['Master ID'], r['Master ID'], r['Circle ID'], '|' + offKeys_(r, revNames).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], r['EEE Name']), [now])); });
-  SD.forEach(function (r) { out.push(['Sub Division', r.Discom, r['Master ID'], r['Division ID'], r['Circle ID'], '|' + offKeys_(r, ['Name in Revenue', 'Standard Name']).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], r['AEE Name']), [now])); });
+  C.forEach(function (r) { out.push(['Circle', r.Discom, r['Master ID'], '', r['Master ID'], '|' + offKeys_(r, revNames).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], ''), [now], ['', '', ''])); });
+  D.forEach(function (r) { out.push(['Division', r.Discom, r['Master ID'], r['Master ID'], r['Circle ID'], '|' + offKeys_(r, revNames).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], r['EEE Name']), [now], holderR(r['Master ID']))); });
+  SD.forEach(function (r) { out.push(['Sub Division', r.Discom, r['Master ID'], r['Division ID'], r['Circle ID'], '|' + offKeys_(r, ['Name in Revenue', 'Standard Name']).join('|') + '|', r['Standard Name']].concat([''], holder(r['Master ID'], r['AEE Name']), [now], holderR(r['Master ID']))); });
   SE.slice().sort(function (a, b) { return closed(a) - closed(b); }).forEach(function (r) {
     var t = seBy[follow(r['Master ID'])];
     out.push(['Section', r.Discom, r['Master ID'], r['Division ID'], r['Circle ID'], '|' + offKeys_(r, ['Name in Revenue', 'Standard Name']).join('|') + '|', r['Standard Name'], t.District || r.District || '']
-      .concat(holder(t['Master ID'], t['JEE Name']), [now]));
+      .concat(holder(t['Master ID'], t['JEE Name']), [now], ['', '', '']));
   });
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID), sh = ss.getSheetByName(OFF_TAB) || ss.insertSheet(OFF_TAB);
   var old = sh.getLastRow();
@@ -822,7 +833,7 @@ function refreshOfficers() {
     Array.apply(null, Array(old - out.length - 1)).map(function () { return OFF_HEAD.map(function () { return ''; }); }));
   props.setProperty('OFF_VERSION', String(Date.now()));
   ensureOfficerTrigger_();
-  var msg = 'Officer names updated: ' + out.length + ' offices. Posts not placed: ' + lost.C + ' ESE, ' + lost.D + ' EEE, ' + lost.S + ' AEE, ' + lost.E + ' JEE.';
+  var msg = 'Officer names updated: ' + out.length + ' offices. Posts not placed: ' + lost.C + ' ESE, ' + lost.D + ' EEE, ' + lost.S + ' AEE, ' + lost.E + ' JEE, ' + lost.DR + ' AEE (Revenue), ' + lost.SR + ' JEE (Revenue).';
   Logger.log(msg);
   return { ok: true, rows: out.length, seen: seen, lost: lost, message: msg };
 }
@@ -844,9 +855,9 @@ function refreshOfficersFromMenu() {
 function readOfficers_(ss, allowed) {
   var sh = ss.getSheetByName(OFF_TAB);
   if (!sh || sh.getLastRow() < 2) return null;
-  var v = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues();
+  var v = sh.getRange(2, 1, sh.getLastRow() - 1, OFF_HEAD.length).getValues();
   return v.filter(function (r) { return r[0] && allowed.indexOf(String(r[1])) >= 0; })
-    .map(function (r) { return [{ Circle: 'C', Division: 'D', 'Sub Division': 'S', Section: 'E' }[String(r[0])] || '', String(r[1]), String(r[2]), String(r[3]), String(r[4]), String(r[5]), String(r[7]), String(r[8]), String(r[9]), offDate_(r[10])]; })
+    .map(function (r) { return [{ Circle: 'C', Division: 'D', 'Sub Division': 'S', Section: 'E' }[String(r[0])] || '', String(r[1]), String(r[2]), String(r[3]), String(r[4]), String(r[5]), String(r[7]), String(r[8]), String(r[9]), offDate_(r[10]), String(r[13] || ''), String(r[14] || '')]; })
     .filter(function (r) { return r[0]; });
 }
 

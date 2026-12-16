@@ -65,7 +65,7 @@ The Trend tab shows, for the month of the report being viewed, each report's mon
 Files changed: `apps_script/Code.gs`, `apps_script/Dashboard.html`, `apps_script/appsscript.json` (one new permission: running the weekly update).
 
 - The script reads two sheets the deploying account can open: the HR sheet (`Posts SBPDCL`, `Posts NBPDCL`) and the Master sheet (`Circle`, `Division`, `Subdivision`, `Section`). Their IDs are in `OFF_SOURCES` in Code.gs; Script Properties `OFF_HR_ID` / `OFF_MASTER_ID` override them.
-- It writes the `Officers` tab: one row per circle, division, sub division and section with its revenue names, district and current officer (ESE, EEE, AEE (Supply), JEE (Supply)). Names come from the HR posts; where no post can be placed, the Master sheet's own name is used ("From" column says which).
+- It writes the `Officers` tab: one row per circle, division, sub division and section with its revenue names, district and current officer (ESE, EEE, AEE (Supply), JEE (Supply)), and the revenue staff: AEE (Revenue) / RO for each division and JEE (Revenue) for each sub division (also shown against its sections). Names come from the HR posts; where no post can be placed, the Master sheet's own name is used ("From" column says which).
 - Holder chosen: regular holder first, then executive charge, then additional charge. A post with nobody in it shows "post vacant".
 - A section the Master marks "Merged into …" takes the officer and district of the section it was merged into.
 - Run it once from the menu **Revenue Dashboard → Update officer names now**. That run also sets up the weekly run (Mondays, about 6 am). After a manual run the dashboard shows the new names at once.
