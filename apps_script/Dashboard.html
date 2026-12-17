@@ -1129,7 +1129,8 @@ var PDF_JS=['https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','ht
 function toast(t,ms,url){var d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;
   if(url){var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='Open the PDF';d.appendChild(a);}
   (document.fullscreenElement||document.body).appendChild(d);setTimeout(function(){d.remove();},ms||(url?9000:3500));}
-var PDF_FONT={base:'https://cdn.jsdelivr.net/npm/@expo-google-fonts/tinos@0.4.1/',files:{normal:'400Regular/Tinos_400Regular.ttf',bold:'700Bold/Tinos_700Bold.ttf'},b64:null,tried:false};
+/* PDF font for all dashboards: Liberation Serif (Times New Roman widths, SIL Open Font License), embedded in every PDF */
+var PDF_FONT={base:'https://cdn.jsdelivr.net/gh/mdsbpdcl-hub/RevenueStatusDashboard@ca22b6113b944e3e6ae92e32384984032f912746/fonts/',files:{normal:'LiberationSerif-Regular.ttf',bold:'LiberationSerif-Bold.ttf'},b64:null,tried:false};
 function loadPdfFont(done){if(PDF_FONT.b64||PDF_FONT.tried)return done();PDF_FONT.tried=true;
   function b64(buf){var u=new Uint8Array(buf),s2='',k=0;for(;k<u.length;k+=32768)s2+=String.fromCharCode.apply(null,u.subarray(k,k+32768));return btoa(s2);}
   var st=['normal','bold'];Promise.all(st.map(function(x){return fetch(PDF_FONT.base+PDF_FONT.files[x]).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();});}))
@@ -1180,7 +1181,7 @@ var PDF_KINDS=[['pr','Revenue progress review','This week against last week, in 
 var PDF_TITLE={pr:'Revenue progress review',cr:'Circle by circle review',c:'Circle-wise review',d:'Division-wise review',s:'Sub Division-wise review',x:'Section-wise review',tb:'Top and bottom units'};
 function buildPdf(kind){
   var JS=window.jspdf.jsPDF,doc=new JS({orientation:'portrait',unit:'pt',format:'a4'}),M=36,MB=46,FF='times';
-  if(PDF_FONT.b64){try{['normal','bold'].forEach(function(x){doc.addFileToVFS('TNR-'+x+'.ttf',PDF_FONT.b64[x]);doc.addFont('TNR-'+x+'.ttf','TimesNR',x);});FF='TimesNR';doc.setFont(FF,'normal');}catch(e){FF='times';}}
+  if(PDF_FONT.b64){try{['normal','bold'].forEach(function(x){doc.addFileToVFS('LiberationSerif-'+x+'.ttf',PDF_FONT.b64[x]);doc.addFont('LiberationSerif-'+x+'.ttf','LiberationSerif',x);});FF='LiberationSerif';doc.setFont(FF,'normal');}catch(e){FF='times';}}
   var rows=rowsIn(),a=agg(rows),tx=tgtOf(rows),mp=monthPassed(),scope=scopeName(),metric=(S.tbM==='t'&&tx)?'t':'e';
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MONF=['January','February','March','April','May','June','July','August','September','October','November','December'];
   var pp=String(S.r.period).split('-'),asOn=(+pp[2])+' '+MON[+pp[1]-1]+' '+pp[0],monF=MONF[+pp[1]-1]+' '+pp[0];

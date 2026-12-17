@@ -57,6 +57,6 @@ node notarget_e2e.js <out dir>   # "Without target" filter; sets one per consume
 ## Revenue progress review PDF
 ```
 node dash_server.js sections_two_dates.json monthly_targets.json &   # e.g. 09-12 and 16-12 reports
-FONT_DIR=<unpacked @expo-google-fonts/tinos> node pr_e2e.js <out dir>   # makes the progress review for Bihar and for Purnea circle
+FONT_DIR=../fonts node pr_e2e.js <out dir>   # makes the progress review for Bihar and for Purnea circle
 ```
 The comparison report is the latest one at least 7 days earlier in the same month (else the first of the month); none on the first report of a month.
